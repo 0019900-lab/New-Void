@@ -21,12 +21,13 @@ const PAT = {
   pit: x => [[x + 3, 10, 4, 1, '^']],
   stairs: x => [[x + 2, 8, 3, 2, '#'], [x + 5, 6, 3, 4, '#']],
   field: x => [[x + 1, 9, 7, 1, '^'], [x + 2, 7, 2, 1, '#'], [x + 5, 7, 2, 1, '#']],
+  dashgap: x => [[x + 2, 10, 7, 1, '^']],
   crumble: x => [[x + 1, 10, 12, 1, '^'], [x + 2, 9, 1, 1, 'c'], [x + 5, 9, 1, 1, 'c'], [x + 8, 9, 1, 1, 'c'], [x + 11, 9, 1, 1, 'c']],
   wall: x => [[x + 3, 5, 1, 5, '#'], [x + 4, 5, 3, 1, '#']],
   bounce: x => [[x + 2, 9, 1, 1, 'b'], [x + 6, 4, 4, 1, '#']],
   cp: x => [[x + 2, 9, 1, 1, 'C']],
 };
-const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, crumble: 14, wall: 10, bounce: 11, cp: 6 };
+const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 14, wall: 10, bounce: 11, cp: 6 };
 function runway(n, seq, par) {
   let x = 6; const r = [[2, 9, 1, 1, 'S']];
   for (const k of seq) { r.push(...PAT[k](x)); x += PW[k]; }
@@ -40,14 +41,14 @@ function tower() {
 const LEVELS = [
   runway('أول خطوة', ['spikes', 'pit', 'cp', 'stairs', 'spikes', 'cp', 'bounce', 'wall', 'cp', 'field', 'pit'], 45),
   tower(),
-  runway('عبور الفراغ', ['field', 'wall', 'cp', 'crumble', 'pit', 'stairs', 'cp', 'bounce', 'wall', 'field', 'cp', 'crumble', 'pit', 'wall', 'field'], 85),
+  runway('عبور الفراغ', ['field', 'wall', 'cp', 'crumble', 'dashgap', 'stairs', 'cp', 'bounce', 'wall', 'field', 'cp', 'crumble', 'dashgap', 'wall', 'field'], 85),
 ];
 
 // ---------- State ----------
 let G, W, H, lvl = 0, start = { x: 1, y: 1 }, goal = { x: 1, y: 1 };
 let P, state = 'play', deadT = 0, winT = 0, hitstop = 0, shake = 0, time = 0, runT = 0, started = false;
 let deaths = 0, lvlDeaths = 0, jb = 0, cy = 0, wt = 0, wdir = 0, lock = 0, hintT = 7;
-const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(); let idle = 0;
+const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(); let idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1;
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8 }));
 try { deaths = +(JSON.parse(localStorage.getItem('void_save') || '{}').deaths || 0); } catch (e) { }
 const save = () => { try { localStorage.setItem('void_save', JSON.stringify({ deaths })); } catch (e) { } };
@@ -66,16 +67,17 @@ function load(i) {
 }
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
-  jb = 0; cy = 0; wt = 0; lock = 0; state = 'play';
+  jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; dashT = 0; canDash = true;
 }
 
 // ---------- Input: floating analog (left half) + jump (right half) ----------
-const inp = { sax: 0, jump: false, jp: false }, keys = {}; let stick = null; const jumpIds = new Set();
+const inp = { sax: 0, jump: false, jp: false, dp: false }, keys = {}; let stick = null; const jumpIds = new Set();
 const press = () => { inp.jump = true; inp.jp = true; };
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); cv.setPointerCapture(e.pointerId);
   if (!started) return menuTap(e.clientX, e.clientY); if (comicOn()) return comicTap(e.clientX, e.clientY);
   if (e.clientX < CW / 2 && !stick) stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+  else if (lvl >= 1 && Math.hypot(e.clientX - (CW - T * 1.5), e.clientY - (CH - T * 2.8)) < T * 1.1) inp.dp = true;
   else { jumpIds.add(e.pointerId); press(); }
 });
 cv.addEventListener('pointermove', e => {
@@ -94,7 +96,7 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 addEventListener('keydown', e => {
   if (e.repeat) return; keys[e.code] = 1;
   if (['Space', 'ArrowUp', 'KeyW', 'KeyZ', 'KeyX'].includes(e.code)) press();
-  if (e.code == 'KeyR') die();
+  if (e.code == 'KeyR') die(); if (e.code == 'ShiftLeft' || e.code == 'KeyK') inp.dp = true;
 });
 addEventListener('keyup', e => { keys[e.code] = 0; if (['Space', 'ArrowUp', 'KeyW', 'KeyZ', 'KeyX'].includes(e.code)) inp.jump = jumpIds.size > 0; });
 const kbAx = () => ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0);
@@ -149,6 +151,10 @@ function update(dt) {
   p.vy = Math.min(p.vy + g * dt, MAXFALL);
   if (wd && !p.on && p.vy > 0 && ax * wd > 0) p.vy = Math.min(p.vy, WALL_SLIDE);
 
+  // dash (Spaghettification): unlocked from level 2, one per air-time, recharges on ground/wall
+  if (p.on || wd) canDash = true; dashCD -= dt;
+  if (inp.dp) { inp.dp = false; if (lvl >= 1 && canDash && dashCD <= 0 && dashT <= 0) { dashT = .16; canDash = false; dashCD = .35; dashDir = ax ? Math.sign(ax) : p.face; p.face = dashDir; squash(1.6, .55); shake = .15; burst(p.x + .4, p.y + .4, 12, '#5ee7ff', 8); tip('dash'); } }
+  if (dashT > 0) { dashT -= dt; p.vx = dashDir * 24; p.vy = 0; trail.push({ x: p.x, y: p.y, a: .8 }); if (dashT <= 0) p.vx = dashDir * VMAX * 1.2; }
   // move X
   p.x += p.vx * dt;
   for (let ty = Math.floor(p.y + .01); ty <= Math.floor(p.y + p.h - .01); ty++)
@@ -239,6 +245,7 @@ function render() {
   ctx.textAlign = 'right'; ctx.fillText(runT.toFixed(2) + 's', CW - 14, 10);
   if (hintT > 0 && lvl == 0 && started) { ctx.globalAlpha = Math.min(1, hintT); ctx.textAlign = 'center'; ctx.font = `${f * .9}px system-ui`; ctx.fillText('اسحب على الشمال للحركة • اضغط على اليمين للقفز • الحيطة = قفز حيطة', CW / 2, CH - f * 2); ctx.globalAlpha = 1; }
   if (stick) { const R = T * 1.6; ctx.strokeStyle = 'rgba(190,160,255,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(stick.ox, stick.oy, R, 0, 6.283); ctx.stroke(); ctx.fillStyle = 'rgba(150,110,255,.5)'; ctx.beginPath(); ctx.arc(Math.max(stick.ox - R, Math.min(stick.ox + R, stick.x)), stick.oy, R * .4, 0, 6.283); ctx.fill(); }
+  if (lvl >= 1) { const bx = CW - T * 1.5, by = CH - T * 2.8, rd = canDash && dashCD <= 0; ctx.globalAlpha = rd ? .85 : .3; ctx.fillStyle = '#1d4f8a'; ctx.strokeStyle = '#5ee7ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(bx, by, T * .9, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${T * .8}px system-ui`; ctx.fillText('⚡', bx, by); ctx.globalAlpha = 1; }
   if (state == 'win') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * 2}px system-ui`; ctx.fillStyle = '#bff6ff'; ctx.fillText('✓ المرحلة خلصت!', CW / 2, CH / 2); }
   if (!started) menuRender(); else if (comicOn()) comicRender(); else renderTalk();
 }

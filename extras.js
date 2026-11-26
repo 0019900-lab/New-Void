@@ -12,7 +12,8 @@ const Q = {
   clean: ['من غير موت. هستنى التصفيق.', 'ولا موتة. حد يبلّغ المسمار.'],
   idle: ['أنا واقف عشان الإطلالة. مش تعبان.', 'الكون بيتمدد وأنا لسه هنا.', 'لو سبتني كده هتحوّلني متحف.', 'بتفكر؟ أنا كمان. في حاجات أبشع.'],
   spike: ['ده شكله مسمار. وده شكله مشكلة.', 'المسامير ثابتة. أنا اللي بتحرك. ظلم.'], wall: ['بتسلّق حيطان. أنا إيه، بطل أكشن؟'],
-  bounce: ['نطّة مجانية. الحياة أحيانًا كريمة.'], crumble: ['الأرض دي واثقة في نفسها أكتر من اللازم.'], cp: ['علم. أنا رسميًا بقيت صاحب وطن.'],
+  bounce: ['نطّة مجانية. الحياة أحيانًا كريمة.'], crumble: ['الأرض دي واثقة في نفسها أكتر من اللازم.'], dash: ['ده مش هروب. ده انتقال استراتيجي.', 'اندفاعة. مصطلح علمي لـ "جريت بسرعة".'],
+  cp: ['علم. أنا رسميًا بقيت صاحب وطن.'],
 };
 let bub = null; const tips = new Set();
 function say(t, d = 2.6) { bub = { t, d }; }
@@ -36,7 +37,7 @@ const COMICS = [
   [{ e: '🕳️', c: 'الختم التاني ورا فراغ طويل مليان فخاخ.', s: 1 }, { e: '⚠️', c: 'على كل فخ لافتة: "الاستسلام متاح مجانًا".', s: .9 }, { e: '😐', c: 'فويد رفض العرض. بلطف أقل من اللازم.', s: 1.2 }],
 ];
 let comic = null; const comicOn = () => !!comic && started;
-function onLevelLoad(i) { bub = null; tips.clear(); comic = { i, p: 0, t: performance.now() }; }
+function onLevelLoad(i) { bub = null; tips.clear(); comic = { i, p: 0, t: performance.now() }; if (i == 1) say('قدرة جديدة: الاندفاعة! الزر الأزرق ⚡ على اليمين.', 5); }
 function comicTap(x, y) { if ((x > CW - 90 && y < 56) || comic.p >= 2) comic = null; else { comic.p++; comic.t = performance.now(); } }
 function comicRender() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,20,.97)'; ctx.fillRect(0, 0, CW, CH);
