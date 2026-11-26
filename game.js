@@ -16,29 +16,53 @@ const box = (w, h, rs) => {
   for (const [x, y, a, b, c] of rs) for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) g[j][i] = c;
   return g;
 };
+const PAT = {
+  spikes: x => [[x + 3, 9, 2, 1, '^']],
+  pit: x => [[x + 3, 10, 4, 1, '^']],
+  stairs: x => [[x + 2, 8, 3, 2, '#'], [x + 5, 6, 3, 4, '#']],
+  field: x => [[x + 1, 9, 7, 1, '^'], [x + 2, 7, 2, 1, '#'], [x + 5, 7, 2, 1, '#']],
+  crumble: x => [[x + 1, 10, 12, 1, '^'], [x + 2, 9, 1, 1, 'c'], [x + 5, 9, 1, 1, 'c'], [x + 8, 9, 1, 1, 'c'], [x + 11, 9, 1, 1, 'c']],
+  wall: x => [[x + 3, 5, 1, 5, '#'], [x + 4, 5, 3, 1, '#']],
+  bounce: x => [[x + 2, 9, 1, 1, 'b'], [x + 6, 4, 4, 1, '#']],
+  cp: x => [[x + 2, 9, 1, 1, 'C']],
+};
+const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, crumble: 14, wall: 10, bounce: 11, cp: 6 };
+function runway(n, seq, par) {
+  let x = 6; const r = [[2, 9, 1, 1, 'S']];
+  for (const k of seq) { r.push(...PAT[k](x)); x += PW[k]; }
+  r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par };
+}
+function tower() {
+  const r = [[2, 33, 2, 1, '^'], [1, 33, 1, 1, 'S'], [4, 17, 1, 1, 'C']];
+  for (let i = 0; i < 10; i++) r.push(i % 2 ? [1, 30 - 3 * i, 1, 1, '#'] : [4, 30 - 3 * i, 1, 1, '#']);
+  r.push([1, 3, 2, 1, '#'], [2, 2, 1, 1, 'G']); return { n: 'التسلّق', w: 6, h: 35, r, par: 30 };
+}
 const LEVELS = [
-  { n: 'أول خطوة', w: 24, h: 12, r: [[1, 10, 22, 1, '#'], [8, 9, 3, 1, '^'], [12, 8, 3, 2, '#'], [16, 9, 2, 1, '^'], [2, 9, 1, 1, 'S'], [21, 9, 1, 1, 'G']] },
-  { n: 'التسلّق', w: 6, h: 15, r: [[4, 11, 1, 1, '#'], [1, 8, 1, 1, '#'], [4, 5, 1, 1, '#'], [1, 2, 2, 1, '#'], [2, 13, 2, 1, '^'], [1, 13, 1, 1, 'S'], [2, 1, 1, 1, 'G']] },
-  { n: 'عبور الفراغ', w: 44, h: 12, r: [[1, 10, 42, 1, '#'], [7, 9, 2, 1, '^'], [12, 10, 4, 1, '^'], [18, 6, 1, 4, '#'], [22, 6, 3, 1, '#'], [27, 9, 6, 1, '^'], [27, 7, 2, 1, '#'], [31, 6, 2, 1, '#'], [35, 9, 1, 1, '^'], [37, 7, 3, 1, '#'], [2, 9, 1, 1, 'S'], [41, 9, 1, 1, 'G']] },
+  runway('أول خطوة', ['spikes', 'pit', 'cp', 'stairs', 'spikes', 'cp', 'bounce', 'wall', 'cp', 'field', 'pit'], 45),
+  tower(),
+  runway('عبور الفراغ', ['field', 'wall', 'cp', 'crumble', 'pit', 'stairs', 'cp', 'bounce', 'wall', 'field', 'cp', 'crumble', 'pit', 'wall', 'field'], 85),
 ];
 
 // ---------- State ----------
 let G, W, H, lvl = 0, start = { x: 1, y: 1 }, goal = { x: 1, y: 1 };
 let P, state = 'play', deadT = 0, winT = 0, hitstop = 0, shake = 0, time = 0, runT = 0, started = false;
 let deaths = 0, lvlDeaths = 0, jb = 0, cy = 0, wt = 0, wdir = 0, lock = 0, hintT = 7;
-const cam = { x: 0, y: 0 }, parts = [], trail = [];
+const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(); let idle = 0;
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8 }));
 try { deaths = +(JSON.parse(localStorage.getItem('void_save') || '{}').deaths || 0); } catch (e) { }
 const save = () => { try { localStorage.setItem('void_save', JSON.stringify({ deaths })); } catch (e) { } };
 const sprite = new Image(); sprite.src = 'void.png';
 
 function load(i) {
-  lvl = i; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0;
+  lvl = i; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (G[y][x] == 'S') { start = { x, y }; G[y][x] = '.'; }
-    if (G[y][x] == 'G') { goal = { x, y }; G[y][x] = '.'; }
+    const ch = G[y][x];
+    if (ch == 'S') { start = { x, y }; G[y][x] = '.'; }
+    if (ch == 'G') { goal = { x, y }; G[y][x] = '.'; }
+    if (ch == 'c') crumbs.push({ x, y, s: 0, t: 0 });
   }
-  spawn(); const c = camTarget(); cam.x = c.x; cam.y = c.y;
+  dust.length = 0; for (let k = 0; k < W * 1.2; k++) dust.push({ x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0 });
+  spawn(); const cm = camTarget(); cam.x = cm.x; cam.y = cm.y; onLevelLoad(i);
 }
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
@@ -50,6 +74,7 @@ const inp = { sax: 0, jump: false, jp: false }, keys = {}; let stick = null; con
 const press = () => { inp.jump = true; inp.jp = true; };
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  if (!started) return menuTap(e.clientX, e.clientY); if (comicOn()) return comicTap(e.clientX, e.clientY);
   if (e.clientX < CW / 2 && !stick) stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
   else { jumpIds.add(e.pointerId); press(); }
 });
@@ -76,11 +101,11 @@ const kbAx = () => ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft |
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- Physics ----------
-const S = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || G[y][x] == '#'; };
+const S = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || '#bc'.includes(G[y][x]); };
 const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
 function burst(x, y, n, col, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = (.3 + Math.random()) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .5 + Math.random() * .5, c: col, s: .06 + Math.random() * .12 }); } }
 function die() {
-  if (state != 'play') return; state = 'dead'; deadT = .55; deaths++; lvlDeaths++; save();
+  if (state != 'play') return; state = 'dead'; deadT = .55; deaths++; lvlDeaths++; save(); onDeath();
   burst(P.x + .4, P.y + .4, 36, '#a66bff', 12); burst(P.x + .4, P.y + .4, 14, '#5ee7ff', 9); shake = .5; hitstop = .07;
 }
 function camTarget() {
@@ -91,6 +116,7 @@ function camTarget() {
 function squash(sx, sy) { P.sx = sx; P.sy = sy; }
 
 function update(dt) {
+  if (comicOn()) return; talkUpdate(dt);
   time += dt; if (hintT > 0) hintT -= dt;
   if (shake > 0) shake -= dt;
   if (hitstop > 0) { hitstop -= dt; return; }
@@ -115,7 +141,7 @@ function update(dt) {
   // jump / wall jump
   if (jb > 0) {
     if (cy > 0) { p.vy = -JV; cy = 0; jb = 0; p.on = false; squash(.7, 1.3); burst(p.x + .4, p.y + .8, 6, '#8f6bff', 3); }
-    else if (wt > 0) { p.vx = -wdir * VMAX * .95; p.vy = -JV * .95; lock = WALL_LOCK; wt = 0; jb = 0; p.face = -wdir; squash(.75, 1.25); burst(p.x + (wdir > 0 ? .8 : 0), p.y + .4, 8, '#5ee7ff', 4); }
+    else if (wt > 0) { p.vx = -wdir * VMAX * (ax * wdir > 0 ? .5 : .95); p.vy = -JV * .95; lock = WALL_LOCK; wt = 0; jb = 0; p.face = -wdir; squash(.75, 1.25); tip('wall'); burst(p.x + (wdir > 0 ? .8 : 0), p.y + .4, 8, '#5ee7ff', 4); }
   }
   // gravity: heavier on the way down, cut when jump released, floaty apex
   let g = GRAV;
@@ -138,12 +164,32 @@ function update(dt) {
   if (p.on && !was && lv > 6) { squash(1.3, .7); burst(p.x + .4, p.y + .8, 5, '#8f6bff', 3); }
   p.sx += (1 - p.sx) * Math.min(1, dt * 14); p.sy += (1 - p.sy) * Math.min(1, dt * 14);
 
+  // world interaction: bounce pads, crumbling floor, checkpoints, dust pulled by gravity
+  if (p.on) {
+    const bx = Math.floor(p.x + .4), by = Math.floor(p.y + p.h + .1), t = G[by] && G[by][bx];
+    if (t == 'b') { p.vy = -25.5; p.on = false; squash(.6, 1.4); burst(p.x + .4, p.y + .8, 10, '#5ee7ff', 5); tip('bounce'); }
+    if (t == 'c') { const k = crumbs.find(q => q.x == bx && q.y == by); if (k && !k.s) { k.s = 1; k.t = .4; tip('crumble'); } }
+  }
+  for (const k of crumbs) {
+    if (!k.s) continue; k.t -= dt; if (k.t > 0) continue;
+    if (k.s == 1) { G[k.y][k.x] = '.'; k.s = 2; k.t = 2; burst(k.x + .5, k.y + .5, 8, '#7a5a9a', 4); }
+    else if (p.x < k.x + 1 && p.x + p.w > k.x && p.y < k.y + 1 && p.y + p.h > k.y) k.t = .3; else { G[k.y][k.x] = 'c'; k.s = 0; }
+  }
+  for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++)
+    if (G[ty] && G[ty][tx] == 'C' && !lit.has(tx + ',' + ty)) { lit.add(tx + ',' + ty); start = { x: tx, y: ty }; burst(tx + .5, ty + .5, 16, '#7dffb0', 6); tip('cp'); }
+  for (let ty = Math.floor(p.y) - 1; ty <= Math.floor(p.y) + 1; ty++) for (let tx = Math.floor(p.x) - 2; tx <= Math.floor(p.x) + 3; tx++) if (G[ty] && G[ty][tx] == '^') tip('spike');
+  for (const d of dust) {
+    const dx = p.x + .4 - d.x, dy = p.y + .4 - d.y, r2 = dx * dx + dy * dy + .5;
+    if (r2 < 30) { d.vx += dx / r2 * 12 * dt; d.vy += dy / r2 * 12 * dt; } d.vx *= .98; d.vy *= .98; d.x += d.vx * dt; d.y += d.vy * dt;
+    if (r2 < .6) { d.x = Math.random() * W; d.y = Math.random() * H; d.vx = d.vy = 0; }
+  }
+  idle = (ax || inp.jump || !p.on) ? 0 : idle + dt; if (idle > 6) { say(pick(Q.idle), 3); idle = -4; }
   // hazards + goal
   for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++) {
     if (ty < 0 || tx < 0 || ty >= H || tx >= W) continue;
     if (G[ty][tx] == '^' && p.x + .1 < tx + .8 && p.x + p.w - .1 > tx + .2 && p.y + p.h - .1 > ty + .5 && p.y + .1 < ty + 1) die();
   }
-  if (state == 'play' && Math.abs(p.x + .4 - goal.x - .5) < .6 && Math.abs(p.y + .4 - goal.y - .5) < .7) { state = 'win'; winT = .9; burst(goal.x + .5, goal.y + .5, 40, '#5ee7ff', 10); }
+  if (state == 'play' && Math.abs(p.x + .4 - goal.x - .5) < .6 && Math.abs(p.y + .4 - goal.y - .5) < .7) { state = 'win'; winT = 1.8; onWin(); burst(goal.x + .5, goal.y + .5, 40, '#5ee7ff', 10); }
   if (state == 'play' && p.y > H + 2) die();
 
   if (Math.abs(p.vx) > 7 || p.vy > 14 || p.vy < -14) trail.push({ x: p.x, y: p.y, a: .5 });
@@ -164,10 +210,14 @@ function render() {
     if (c == '#') {
       ctx.fillStyle = '#1a0e3b'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = 'rgba(120,80,255,.08)'; ctx.fillRect(x + .12, y + .12, .76, .76); ctx.fillStyle = '#6a3fd6';
       if (!S(x, y - 1)) ctx.fillRect(x, y, 1, .08); if (!S(x - 1, y)) ctx.fillRect(x, y, .05, 1); if (!S(x + 1, y)) ctx.fillRect(x + .95, y, .05, 1); if (!S(x, y + 1)) ctx.fillRect(x, y + .95, 1, .05);
+    } else if (c == 'b') { ctx.fillStyle = '#0e6f86'; ctx.fillRect(x + .1, y + .75, .8, .25); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(x + .05, y + .6 + Math.sin(time * 8) * .03, .9, .15);
+    } else if (c == 'c') { const k = crumbs.find(q => q.x == x && q.y == y), sh = k && k.s == 1 ? (Math.random() - .5) * .08 : 0; ctx.fillStyle = '#3b2250'; ctx.fillRect(x + sh, y, 1, 1); ctx.strokeStyle = '#a77bd6'; ctx.lineWidth = .04; ctx.strokeRect(x + .06 + sh, y + .06, .88, .88); ctx.beginPath(); ctx.moveTo(x + .3, y + .1); ctx.lineTo(x + .5, y + .5); ctx.lineTo(x + .35, y + .9); ctx.stroke();
+    } else if (c == 'C') { const on = lit.has(x + ',' + y); ctx.fillStyle = '#c9b6ff'; ctx.fillRect(x + .45, y + .1, .06, .9); ctx.fillStyle = on ? '#7dffb0' : '#6b5a99'; ctx.beginPath(); ctx.moveTo(x + .51, y + .1); ctx.lineTo(x + .95, y + .3); ctx.lineTo(x + .51, y + .5); ctx.fill();
     } else if (c == '^') {
       ctx.beginPath(); ctx.moveTo(x + .1, y + 1); ctx.lineTo(x + .5, y + .42); ctx.lineTo(x + .9, y + 1); ctx.closePath(); ctx.fillStyle = '#ff4f93'; ctx.fill(); ctx.strokeStyle = '#ffd0e6'; ctx.lineWidth = .04; ctx.stroke();
     }
   }
+  ctx.fillStyle = 'rgba(190,160,255,.6)'; for (const d of dust) ctx.fillRect(d.x, d.y, .05, .05);
   // goal portal
   ctx.save(); ctx.translate(goal.x + .5, goal.y + .5); const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, .7); gg.addColorStop(0, 'rgba(94,231,255,.9)'); gg.addColorStop(1, 'rgba(94,231,255,0)'); ctx.fillStyle = gg; ctx.fillRect(-.8, -.8, 1.6, 1.6);
   ctx.rotate(time * 2.5); ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = .06; ctx.setLineDash([.25, .18]); ctx.beginPath(); ctx.arc(0, 0, .38, 0, 6.283); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
@@ -190,6 +240,7 @@ function render() {
   if (hintT > 0 && lvl == 0 && started) { ctx.globalAlpha = Math.min(1, hintT); ctx.textAlign = 'center'; ctx.font = `${f * .9}px system-ui`; ctx.fillText('اسحب على الشمال للحركة • اضغط على اليمين للقفز • الحيطة = قفز حيطة', CW / 2, CH - f * 2); ctx.globalAlpha = 1; }
   if (stick) { const R = T * 1.6; ctx.strokeStyle = 'rgba(190,160,255,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(stick.ox, stick.oy, R, 0, 6.283); ctx.stroke(); ctx.fillStyle = 'rgba(150,110,255,.5)'; ctx.beginPath(); ctx.arc(Math.max(stick.ox - R, Math.min(stick.ox + R, stick.x)), stick.oy, R * .4, 0, 6.283); ctx.fill(); }
   if (state == 'win') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * 2}px system-ui`; ctx.fillStyle = '#bff6ff'; ctx.fillText('✓ المرحلة خلصت!', CW / 2, CH / 2); }
+  if (!started) menuRender(); else if (comicOn()) comicRender(); else renderTalk();
 }
 
 // ---------- Loop / PWA ----------
