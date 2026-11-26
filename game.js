@@ -1,0 +1,203 @@
+'use strict';
+/* VOID - batch 1: movement feel + physics. Units = tiles. */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let CW, CH, DPR, T;
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); CW = innerWidth; CH = innerHeight; cv.width = CW * DPR; cv.height = CH * DPR; T = CH / 12; }
+addEventListener('resize', resize); resize();
+
+// ---------- Tuning (tweak these to change the "feel") ----------
+const GRAV = 55, FALL_MUL = 1.55, CUT_MUL = 2.6, APEX_MUL = .6, MAXFALL = 22;
+const VMAX = 9, ACC = 70, DEC = 60, AIR = 50, AIR_DRAG = 12, JV = 19;
+const COYOTE = .1, BUFFER = .1, WALL_SLIDE = 3.5, WALL_LOCK = .13;
+
+// ---------- Levels: # solid, ^ spike, S start, G goal ----------
+const box = (w, h, rs) => {
+  const g = []; for (let y = 0; y < h; y++) { g.push([]); for (let x = 0; x < w; x++) g[y].push(x == 0 || y == 0 || x == w - 1 || y == h - 1 ? '#' : '.'); }
+  for (const [x, y, a, b, c] of rs) for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) g[j][i] = c;
+  return g;
+};
+const LEVELS = [
+  { n: 'أول خطوة', w: 24, h: 12, r: [[1, 10, 22, 1, '#'], [8, 9, 3, 1, '^'], [12, 8, 3, 2, '#'], [16, 9, 2, 1, '^'], [2, 9, 1, 1, 'S'], [21, 9, 1, 1, 'G']] },
+  { n: 'التسلّق', w: 6, h: 15, r: [[4, 11, 1, 1, '#'], [1, 8, 1, 1, '#'], [4, 5, 1, 1, '#'], [1, 2, 2, 1, '#'], [2, 13, 2, 1, '^'], [1, 13, 1, 1, 'S'], [2, 1, 1, 1, 'G']] },
+  { n: 'عبور الفراغ', w: 44, h: 12, r: [[1, 10, 42, 1, '#'], [7, 9, 2, 1, '^'], [12, 10, 4, 1, '^'], [18, 6, 1, 4, '#'], [22, 6, 3, 1, '#'], [27, 9, 6, 1, '^'], [27, 7, 2, 1, '#'], [31, 6, 2, 1, '#'], [35, 9, 1, 1, '^'], [37, 7, 3, 1, '#'], [2, 9, 1, 1, 'S'], [41, 9, 1, 1, 'G']] },
+];
+
+// ---------- State ----------
+let G, W, H, lvl = 0, start = { x: 1, y: 1 }, goal = { x: 1, y: 1 };
+let P, state = 'play', deadT = 0, winT = 0, hitstop = 0, shake = 0, time = 0, runT = 0, started = false;
+let deaths = 0, lvlDeaths = 0, jb = 0, cy = 0, wt = 0, wdir = 0, lock = 0, hintT = 7;
+const cam = { x: 0, y: 0 }, parts = [], trail = [];
+const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8 }));
+try { deaths = +(JSON.parse(localStorage.getItem('void_save') || '{}').deaths || 0); } catch (e) { }
+const save = () => { try { localStorage.setItem('void_save', JSON.stringify({ deaths })); } catch (e) { } };
+const sprite = new Image(); sprite.src = 'void.png';
+
+function load(i) {
+  lvl = i; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (G[y][x] == 'S') { start = { x, y }; G[y][x] = '.'; }
+    if (G[y][x] == 'G') { goal = { x, y }; G[y][x] = '.'; }
+  }
+  spawn(); const c = camTarget(); cam.x = c.x; cam.y = c.y;
+}
+function spawn() {
+  P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
+  jb = 0; cy = 0; wt = 0; lock = 0; state = 'play';
+}
+
+// ---------- Input: floating analog (left half) + jump (right half) ----------
+const inp = { sax: 0, jump: false, jp: false }, keys = {}; let stick = null; const jumpIds = new Set();
+const press = () => { inp.jump = true; inp.jp = true; };
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  if (e.clientX < CW / 2 && !stick) stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+  else { jumpIds.add(e.pointerId); press(); }
+});
+cv.addEventListener('pointermove', e => {
+  if (!stick || e.pointerId != stick.id) return;
+  const R = T * 1.6; stick.x = e.clientX; stick.y = e.clientY;
+  const dx = stick.x - stick.ox;
+  if (Math.abs(dx) > R) stick.ox = stick.x - Math.sign(dx) * R; // origin follows finger -> instant reversals
+  const d = (stick.x - stick.ox) / R;
+  inp.sax = Math.abs(d) < .18 ? 0 : Math.max(-1, Math.min(1, d));
+});
+const up = e => {
+  if (stick && e.pointerId == stick.id) { stick = null; inp.sax = 0; }
+  if (jumpIds.delete(e.pointerId) && !jumpIds.size) inp.jump = false;
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+addEventListener('keydown', e => {
+  if (e.repeat) return; keys[e.code] = 1;
+  if (['Space', 'ArrowUp', 'KeyW', 'KeyZ', 'KeyX'].includes(e.code)) press();
+  if (e.code == 'KeyR') die();
+});
+addEventListener('keyup', e => { keys[e.code] = 0; if (['Space', 'ArrowUp', 'KeyW', 'KeyZ', 'KeyX'].includes(e.code)) inp.jump = jumpIds.size > 0; });
+const kbAx = () => ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0);
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------- Physics ----------
+const S = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || G[y][x] == '#'; };
+const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
+function burst(x, y, n, col, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = (.3 + Math.random()) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .5 + Math.random() * .5, c: col, s: .06 + Math.random() * .12 }); } }
+function die() {
+  if (state != 'play') return; state = 'dead'; deadT = .55; deaths++; lvlDeaths++; save();
+  burst(P.x + .4, P.y + .4, 36, '#a66bff', 12); burst(P.x + .4, P.y + .4, 14, '#5ee7ff', 9); shake = .5; hitstop = .07;
+}
+function camTarget() {
+  const vw = CW / T, vh = 12; let x = P.x + P.w / 2 - vw / 2 + P.vx * .1, y = P.y + P.h / 2 - vh / 2;
+  x = W <= vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, x)); y = H <= vh ? (H - vh) / 2 : Math.max(0, Math.min(H - vh, y));
+  return { x, y };
+}
+function squash(sx, sy) { P.sx = sx; P.sy = sy; }
+
+function update(dt) {
+  time += dt; if (hintT > 0) hintT -= dt;
+  if (shake > 0) shake -= dt;
+  if (hitstop > 0) { hitstop -= dt; return; }
+  for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 20 * dt; q.l -= dt; }
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i].l <= 0) parts.splice(i, 1);
+  if (state == 'dead') { if ((deadT -= dt) <= 0) spawn(); return; }
+  if (state == 'win') { if ((winT -= dt) <= 0) load((lvl + 1) % LEVELS.length); return; }
+  runT += dt; const p = P;
+  const ax = inp.sax || kbAx(); if (ax) p.face = Math.sign(ax);
+  if (inp.jp) { jb = BUFFER; inp.jp = false; } else jb -= dt;
+
+  const wl = S(p.x - .06, p.y + .2) || S(p.x - .06, p.y + p.h - .2), wr = S(p.x + p.w + .06, p.y + .2) || S(p.x + p.w + .06, p.y + p.h - .2);
+  const wd = wl ? -1 : wr ? 1 : 0;
+  if (wd && !p.on) { wt = .1; wdir = wd; } else wt -= dt;
+  lock -= dt; cy = p.on ? COYOTE : cy - dt;
+
+  // horizontal
+  let rate = p.on ? (ax ? ACC : DEC) : (ax ? AIR : AIR_DRAG);
+  if (ax && Math.sign(ax) != Math.sign(p.vx) && p.vx) rate *= 1.8;
+  if (lock <= 0) p.vx = approach(p.vx, ax * VMAX, rate * dt);
+
+  // jump / wall jump
+  if (jb > 0) {
+    if (cy > 0) { p.vy = -JV; cy = 0; jb = 0; p.on = false; squash(.7, 1.3); burst(p.x + .4, p.y + .8, 6, '#8f6bff', 3); }
+    else if (wt > 0) { p.vx = -wdir * VMAX * .95; p.vy = -JV * .95; lock = WALL_LOCK; wt = 0; jb = 0; p.face = -wdir; squash(.75, 1.25); burst(p.x + (wdir > 0 ? .8 : 0), p.y + .4, 8, '#5ee7ff', 4); }
+  }
+  // gravity: heavier on the way down, cut when jump released, floaty apex
+  let g = GRAV;
+  if (p.vy > 0) g *= FALL_MUL; else if (!inp.jump) g *= CUT_MUL; else if (p.vy > -2.5) g *= APEX_MUL;
+  p.vy = Math.min(p.vy + g * dt, MAXFALL);
+  if (wd && !p.on && p.vy > 0 && ax * wd > 0) p.vy = Math.min(p.vy, WALL_SLIDE);
+
+  // move X
+  p.x += p.vx * dt;
+  for (let ty = Math.floor(p.y + .01); ty <= Math.floor(p.y + p.h - .01); ty++)
+    for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++) if (S(tx, ty)) {
+      if (p.vx > 0) p.x = tx - p.w - .0001; else if (p.vx < 0) p.x = tx + 1 + .0001; p.vx = 0;
+    }
+  // move Y
+  const was = p.on, lv = p.vy; p.y += p.vy * dt; p.on = false;
+  for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++)
+    for (let tx = Math.floor(p.x + .01); tx <= Math.floor(p.x + p.w - .01); tx++) if (S(tx, ty)) {
+      if (p.vy > 0) { p.y = ty - p.h - .0001; p.on = true; p.vy = 0; } else if (p.vy < 0) { p.y = ty + 1 + .0001; p.vy = 0; }
+    }
+  if (p.on && !was && lv > 6) { squash(1.3, .7); burst(p.x + .4, p.y + .8, 5, '#8f6bff', 3); }
+  p.sx += (1 - p.sx) * Math.min(1, dt * 14); p.sy += (1 - p.sy) * Math.min(1, dt * 14);
+
+  // hazards + goal
+  for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++) {
+    if (ty < 0 || tx < 0 || ty >= H || tx >= W) continue;
+    if (G[ty][tx] == '^' && p.x + .1 < tx + .8 && p.x + p.w - .1 > tx + .2 && p.y + p.h - .1 > ty + .5 && p.y + .1 < ty + 1) die();
+  }
+  if (state == 'play' && Math.abs(p.x + .4 - goal.x - .5) < .6 && Math.abs(p.y + .4 - goal.y - .5) < .7) { state = 'win'; winT = .9; burst(goal.x + .5, goal.y + .5, 40, '#5ee7ff', 10); }
+  if (state == 'play' && p.y > H + 2) die();
+
+  if (Math.abs(p.vx) > 7 || p.vy > 14 || p.vy < -14) trail.push({ x: p.x, y: p.y, a: .5 });
+  for (const t of trail) t.a -= dt * 3; while (trail.length && trail[0].a <= 0) trail.shift();
+  const c = camTarget(); cam.x += (c.x - cam.x) * .12; cam.y += (c.y - cam.y) * .12;
+}
+
+// ---------- Rendering ----------
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const bg = ctx.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, '#0b0620'); bg.addColorStop(1, '#1d0c3f'); ctx.fillStyle = bg; ctx.fillRect(0, 0, CW, CH);
+  for (const s of stars) { const x = ((s.x * CW - cam.x * T * s.z * .3) % CW + CW) % CW, y = ((s.y * CH - cam.y * T * s.z * .3) % CH + CH) % CH; ctx.fillStyle = `rgba(200,180,255,${.25 + s.z * .5})`; ctx.fillRect(x, y, 1 + s.z * 1.5, 1 + s.z * 1.5); }
+  const sx = shake > 0 ? (Math.random() - .5) * shake * .5 : 0, sy = shake > 0 ? (Math.random() - .5) * shake * .5 : 0;
+  ctx.setTransform(DPR * T, 0, 0, DPR * T, (-cam.x + sx) * T * DPR, (-cam.y + sy) * T * DPR);
+  const vw = CW / T;
+  for (let y = Math.max(0, Math.floor(cam.y)); y <= Math.min(H - 1, Math.ceil(cam.y + 12)); y++) for (let x = Math.max(0, Math.floor(cam.x)); x <= Math.min(W - 1, Math.ceil(cam.x + vw)); x++) {
+    const c = G[y][x];
+    if (c == '#') {
+      ctx.fillStyle = '#1a0e3b'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = 'rgba(120,80,255,.08)'; ctx.fillRect(x + .12, y + .12, .76, .76); ctx.fillStyle = '#6a3fd6';
+      if (!S(x, y - 1)) ctx.fillRect(x, y, 1, .08); if (!S(x - 1, y)) ctx.fillRect(x, y, .05, 1); if (!S(x + 1, y)) ctx.fillRect(x + .95, y, .05, 1); if (!S(x, y + 1)) ctx.fillRect(x, y + .95, 1, .05);
+    } else if (c == '^') {
+      ctx.beginPath(); ctx.moveTo(x + .1, y + 1); ctx.lineTo(x + .5, y + .42); ctx.lineTo(x + .9, y + 1); ctx.closePath(); ctx.fillStyle = '#ff4f93'; ctx.fill(); ctx.strokeStyle = '#ffd0e6'; ctx.lineWidth = .04; ctx.stroke();
+    }
+  }
+  // goal portal
+  ctx.save(); ctx.translate(goal.x + .5, goal.y + .5); const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, .7); gg.addColorStop(0, 'rgba(94,231,255,.9)'); gg.addColorStop(1, 'rgba(94,231,255,0)'); ctx.fillStyle = gg; ctx.fillRect(-.8, -.8, 1.6, 1.6);
+  ctx.rotate(time * 2.5); ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = .06; ctx.setLineDash([.25, .18]); ctx.beginPath(); ctx.arc(0, 0, .38, 0, 6.283); ctx.stroke(); ctx.restore(); ctx.setLineDash([]);
+  // trail + player
+  for (const t of trail) { ctx.fillStyle = `rgba(140,100,255,${t.a * .5})`; ctx.beginPath(); ctx.arc(t.x + .4, t.y + .4, .4, 0, 6.283); ctx.fill(); }
+  if (state != 'dead') {
+    const p = P, cx = p.x + p.w / 2, cyy = p.y + p.h / 2, glow = ctx.createRadialGradient(cx, cyy, .1, cx, cyy, 1.1); glow.addColorStop(0, 'rgba(110,70,255,.45)'); glow.addColorStop(1, 'rgba(110,70,255,0)'); ctx.fillStyle = glow; ctx.fillRect(cx - 1.1, cyy - 1.1, 2.2, 2.2);
+    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .22); ctx.scale(p.sx * p.face, p.sy);
+    if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
+    else { ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, -.4, .4, 0, 6.283); ctx.fill(); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(-.2, -.5, .12, .16); ctx.fillRect(.08, -.5, .12, .16); }
+    ctx.restore();
+  }
+  for (const q of parts) { ctx.globalAlpha = Math.max(0, q.l * 1.6); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, q.s, q.s); } ctx.globalAlpha = 1;
+
+  // HUD
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const f = Math.max(14, T * .42); ctx.font = `bold ${f}px system-ui`; ctx.textBaseline = 'top'; ctx.fillStyle = '#e9ddff';
+  ctx.textAlign = 'left'; ctx.fillText(`☠ ${deaths}   (${lvlDeaths})`, 14, 10);
+  ctx.textAlign = 'center'; ctx.fillText(`${lvl + 1}. ${LEVELS[lvl].n}`, CW / 2, 10);
+  ctx.textAlign = 'right'; ctx.fillText(runT.toFixed(2) + 's', CW - 14, 10);
+  if (hintT > 0 && lvl == 0 && started) { ctx.globalAlpha = Math.min(1, hintT); ctx.textAlign = 'center'; ctx.font = `${f * .9}px system-ui`; ctx.fillText('اسحب على الشمال للحركة • اضغط على اليمين للقفز • الحيطة = قفز حيطة', CW / 2, CH - f * 2); ctx.globalAlpha = 1; }
+  if (stick) { const R = T * 1.6; ctx.strokeStyle = 'rgba(190,160,255,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(stick.ox, stick.oy, R, 0, 6.283); ctx.stroke(); ctx.fillStyle = 'rgba(150,110,255,.5)'; ctx.beginPath(); ctx.arc(Math.max(stick.ox - R, Math.min(stick.ox + R, stick.x)), stick.oy, R * .4, 0, 6.283); ctx.fill(); }
+  if (state == 'win') { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * 2}px system-ui`; ctx.fillStyle = '#bff6ff'; ctx.fillText('✓ المرحلة خلصت!', CW / 2, CH / 2); }
+}
+
+// ---------- Loop / PWA ----------
+let last = 0, acc = 0;
+function frame(t) { acc += Math.min((t - last) / 1000, .1); last = t; while (acc >= 1 / 60) { if (started) update(1 / 60); acc -= 1 / 60; } render(); requestAnimationFrame(frame); }
+load(0); requestAnimationFrame(frame);
+document.getElementById('play').onclick = async () => {
+  document.getElementById('menu').style.display = 'none'; started = true;
+  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) { }
+};
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
