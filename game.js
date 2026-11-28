@@ -82,14 +82,14 @@ let deaths = 0, lvlDeaths = 0, jb = 0, cy = 0, wt = 0, wdir = 0, lock = 0, hintT
 const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(), hints = [], cracks = [], en = [], orbs = [], hz = []; let boss = null; let curHint = null, shieldT = 0, shieldCD = 0, inv = 0, timeT = 0, timeCD = 0, blinkCD = 0, idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1;
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8 }));
 try {
-  const sv = JSON.parse(localStorage.getItem('void_save') || '{}'); deaths = +(sv.deaths || 0); prog = sv.prog || {}; maxLv = sv.maxLv || 0; stats = Object.assign(stats, sv.st || {}); ach = sv.ac || {};
+  const sv = JSON.parse(localStorage.getItem('void_save') || '{}'); deaths = +(sv.deaths || 0); prog = sv.prog || {}; maxLv = sv.maxLv || 0; stats = Object.assign(stats, sv.st || {}); ach = sv.ac || {}; pd = sv.pd || {};
   if (!sv.v) { const mv = i => i < 7 ? i : i < 10 ? i + 1 : i + 2, np = {}; for (const k in prog) np[mv(+k)] = prog[k]; prog = np; maxLv = mv(maxLv); } // levels were inserted: shift old progress
 } catch (e) { }
-const save = () => { try { localStorage.setItem('void_save', JSON.stringify({ v: 2, deaths, prog, maxLv, st: stats, ac: ach })); } catch (e) { } };
+const save = () => { try { localStorage.setItem('void_save', JSON.stringify({ v: 2, deaths, prog, maxLv, st: stats, ac: ach, pd })); } catch (e) { } };
 const sprite = new Image(); sprite.src = 'void.png';
 
 function load(i) {
-  lvl = i; scr = 'game'; started = true; attempts = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; boss = null; goal = { x: -99, y: -99 };
+  lvl = i; scr = 'game'; started = true; attempts = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; boss = null; goal = { x: -99, y: -99 };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = G[y][x];
     if (ch == 'S') { start = { x, y }; G[y][x] = '.'; }
@@ -147,7 +147,7 @@ function burst(x, y, n, col, sp) { for (let i = 0; i < n; i++) { const a = Math.
 function die(force) {
   if (state != 'play') return;
   if (!force && (shieldT > 0 || inv > 0)) { if (shieldT > 0) { shieldT = 0; shieldCD = 6; inv = 1; burst(P.x + .4, P.y + .4, 24, '#7fe9ff', 9); shake = .15; chat('shield', .35, 2.4, 10); } return; }
-  state = 'dead'; deadT = .55; deaths++; lvlDeaths++; save(); attempts.push(cur); cur = []; if (attempts.length > 40) attempts.shift(); vib(35); for (const h of hints) if (Math.abs(P.x - h.x) < 9 && Math.abs(P.y - h.y) < 7) h.d = (h.d || 0) + 1; onDeath(); cracks.push({ x: P.x + .4, y: Math.min(P.y + .4, H - .6), a: Math.random() * 6.28 }); if (cracks.length > 150) cracks.shift();
+  state = 'dead'; deadT = .55; deaths++; lvlDeaths++; pd[lvl] = lvlDeaths; save(); attempts.push(cur); cur = []; if (attempts.length > 40) attempts.shift(); vib(35); for (const h of hints) if (Math.abs(P.x - h.x) < 9 && Math.abs(P.y - h.y) < 7) h.d = (h.d || 0) + 1; onDeath(); cracks.push({ x: P.x + .4, y: Math.min(P.y + .4, H - .6), a: Math.random() * 6.28 }); if (cracks.length > 150) cracks.shift();
   burst(P.x + .4, P.y + .4, 36, '#a66bff', 12); burst(P.x + .4, P.y + .4, 14, '#5ee7ff', 9); shake = .5; hitstop = .07;
 }
 function camTarget() {

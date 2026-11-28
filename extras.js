@@ -8,7 +8,7 @@ function wrap(t, mw) { const l = []; let c = ''; for (const x of t.split(' ')) {
 const opts = Object.assign({ snd: 1, vib: 1, talk: 0, perf: 0 }, (() => { try { return JSON.parse(localStorage.getItem('void_opts') || '{}'); } catch (e) { return {}; } })());
 const saveOpts = () => { try { localStorage.setItem('void_opts', JSON.stringify(opts)); } catch (e) { } };
 const vib = p => { if (opts.vib && navigator.vibrate) navigator.vibrate(p); };
-let stats = { kills: 0, pokes: 0, ab: {} }, ach = {}, AC = null;
+let stats = { kills: 0, pokes: 0, ab: {} }, ach = {}, AC = null, pd = {}; // pd = deaths in the current (unfinished) run of each level, kept across exits/re-entries
 const SFX = { jump: [300, 620, .1, 'square', .03], die: [420, 50, .4, 'sawtooth', .06], dash: [900, 200, .14, 'sawtooth', .04], kill: [500, 950, .12, 'triangle', .06], cp: [500, 1000, .25, 'sine', .07], win: [400, 1300, .5, 'sine', .07], bounce: [200, 900, .2, 'sine', .06], shield: [300, 700, .2, 'sine', .06], blink: [1200, 300, .15, 'triangle', .05], time: [600, 150, .4, 'sine', .06], boom: [200, 30, .9, 'sawtooth', .12] };
 function sfx(k) {
   if (!opts.snd || !SFX[k]) return;
@@ -130,7 +130,7 @@ function scrTap(x, y) {
 function endLevel() {
   const par = LEVELS[lvl].par, st = runT <= par ? 3 : runT <= par * 1.6 ? 2 : 1, old = prog[lvl] || { s: 0, t: 1e9 };
   prog[lvl] = { s: Math.max(old.s, st), t: Math.min(old.t, runT) }; maxLv = Math.max(maxLv, Math.min(lvl + 1, LEVELS.length - 1)); save();
-  if (lvl == 0) unlock('l1'); if (st == 3) unlock('star3'); if (TOWERS.includes(lvl)) unlock('tower'); if (lvl == LEVELS.length - 1) unlock('end'); attempts.push(cur); res = { st, t: runT, d: lvlDeaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
+  if (lvl == 0) unlock('l1'); if (st == 3) unlock('star3'); if (TOWERS.includes(lvl)) unlock('tower'); if (lvl == LEVELS.length - 1) unlock('end'); delete pd[lvl]; attempts.push(cur); res = { st, t: runT, d: lvlDeaths, tot: deaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
   if (attempts.length > 1) scr = 'replay'; else toResult();
 }
 let sel = -1;
@@ -200,7 +200,7 @@ function resultRender() {
   btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.95)'; ctx.fillRect(0, 0, CW, CH);
   const now = performance.now() / 1000, f = CH * .06; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e9ddff'; ctx.font = `bold ${f * 1.2}px system-ui`; ctx.fillText(`${LEVELS[res.i].n} — خلصت!`, CW / 2, CH * .15);
   for (let k = 0; k < 3; k++) { const on = k < res.st, a = Math.min(1, Math.max(0, (now - res.t0 - k * .35) * 4)); ctx.globalAlpha = a; ctx.font = `${f * 3.2 * (on ? 1 + (1 - a) * .6 : 1)}px system-ui`; ctx.fillStyle = on ? '#ffd36b' : '#3a3358'; ctx.fillText('★', CW / 2 + (k - 1) * f * 3.4, CH * .38); }
-  ctx.globalAlpha = 1; ctx.font = `${f * .75}px system-ui`; ctx.fillStyle = '#cdbfff'; ctx.fillText(`الوقت ${res.t.toFixed(1)} ث${res.best ? ' (رقم جديد!)' : ''}   •   الموتات ${res.d}   •   الهدف ${LEVELS[res.i].par} ث`, CW / 2, CH * .58);
+  ctx.globalAlpha = 1; ctx.font = `${f * .75}px system-ui`; ctx.fillStyle = '#cdbfff'; ctx.fillText(`الوقت ${res.t.toFixed(1)} ث${res.best ? ' (رقم جديد!)' : ''}   •   الهدف ${LEVELS[res.i].par} ث`, CW / 2, CH * .55); ctx.fillStyle = '#ffb3c9'; ctx.fillText(`موتاتك في المرحلة دي من أولها: ${res.d}   •   إجمالي موتاتك في اللعبة: ${res.tot}`, CW / 2, CH * .64);
   const w = Math.min(CW * .25, 240), h = CH * .12, y = CH * .74;
   uiBtn(CW / 2 - w * 1.6, y, w, h, 'المراحل', () => { scr = 'map'; }); uiBtn(CW / 2 - w / 2, y, w, h, 'إعادة', () => load(res.i)); if (res.i + 1 < LEVELS.length) uiBtn(CW / 2 + w * .6, y, w, h, 'التالية ▶', () => load(res.i + 1));
 }
