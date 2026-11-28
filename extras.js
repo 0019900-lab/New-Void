@@ -4,37 +4,38 @@ const pick = a => { if (!a._b || !a._b.length) { a._b = a.map((_, i) => i); for 
 function wrap(t, mw) { const l = []; let c = ''; for (const x of t.split(' ')) { const n = c ? c + ' ' + x : x; if (ctx.measureText(n).width > mw && c) { l.push(c); c = x; } else c = n; } l.push(c); return l; }
 
 // ---------- Void's comments ----------
-const Q = {
-  die: ['أفق الحدث مش مسؤول عن الحوادث اللي بتحصل قبله.', 'اتحولت لمعلومة. والمعلومات بتتحفظ، حتى لو الكرامة بتتبخر.', 'ده مش موت. ده انتقال مؤقت لحالة طاقة أقل غرورًا.', 'سجّلوها: الزمكان اتلخبط، مش أنا.', 'المسمار ده معاه واسطة في المجلس.', 'كنت فاكر نفسي في Interstellar. طلعت في كارثة مصغرة.', 'النسبية بتقول إن كل حاجة نسبية. حتى الغباء.', 'كنت بحسب انحناء الفضاء ونسيت أحسب المسمار.', 'بلعت كواكب كاملة، وفاتني مسمار. المفارقة دي هتدخل التاريخ.', 'هو أنا مش المفروض أبلع الأشياء؟ ليه هي اللي بتبلعني؟', 'أنا مش بموت. أنا بتبعثر على نطاق واسع.', 'لو في حد بيصوّر، أنا مش موجود في اللقطة.', 'الجاذبية خانتني. أول مرة في تاريخ الكون.', 'ده كان تكتيك. تكتيك فاشل، بس تكتيك.', 'لو في فيلم عن حياتي، دي لقطة الإعلان اللي اتحذفت.', 'الكتلة بتتحفظ يا جماعة. الكرامة هي اللي ملهاش قانون.', 'أنا بطل فيلم خيال علمي، بس ميزانية الأمان خلصت.', 'الخطأ مش في الحساب. الخطأ إني صدقت إني هعدّي.'],
-  m5: ['خمس موتات. دخلت رسميًا مرحلة نقد الذات الكوني.', 'خمسة؟ حتى النجوم بتموت أبطأ من كده.'],
-  m10: ['عشر موتات. قانون الاحتمالات بدأ يتكسف مني.', 'عشرة. المسمار ده أكيد بياخد أجر عن كل زيارة.'],
-  m20: ['عشرين موتة. لو ثقب أسود مات عشرين مرة، يبقى لسه ثقب ولا حفرة وخلاص؟', 'عشرين. حتى أفق الحدث بدأ يبصلي بشفقة.'],
-  m40: ['أربعين. أنا مش بموت، أنا بجمع بيانات عن الألم بجودة عالية.', 'أربعين موتة. المجلس هيعمل لي تمثال من الإحباط.'],
-  fast: ['دخلت وخرجت أسرع من الضوء اللي بيحاول يهرب مني.', 'سرعة مرعبة. حتى الزمن اضطر يستعجل عشان يلحقني.', 'أنا بتحرك زي فوتون، بس بكرامة أعلى.', 'ده كان سباق مع الزمكان. وكسبته بفارق شاشتين.', 'من غير تعب ولا موت. أنا مبهور من تعقيدي.', 'الكون سجّل رقم قياسي، والمجلس هيطعن فيه.'],
-  clean: ['من غير ولا موتة. المسمار هيطلب نقل لقسم تاني.', 'نضيف. مفيش حتى جسيم متناثر.', 'مرحلة كاملة من غير ما أتحول لمعلومة. حاجة نادرة.', 'ولا خدش. فيه ثقوب سودا بتكسف الباقيين.'],
-  echo: ['أنا من بعد تلات ثواني. وقفتنا دي مش بتعجبني.', 'الزمن بيمشي وإنت واقف. تحب أسيبه يكمل لوحده؟', 'أنا من المستقبل القريب. فيه مسمار قدامك، بس اتحرك الأول.', 'لو وقفت أكتر هتتحول لنقطة تفرّد. والتفرّد مش مضمون.', 'في كون موازي أنا لسه بتحرك. إنت في الكون ده بس اللي واقف.', 'كل ثانية وقوف بتزوّد كتلة الملل عندي.', 'الزمكان بينحني من الملل بقاله دقيقة.', 'ده أنا جاي أتريق عليك وأختفي. عمل نظيف.', 'وقفة تأمل مقبولة. بس الكون مش بيستنى حد.', 'الثقوب السودا مش بتقف. بتبلع بس. اتحرك وابلع.', 'حتى مجرة أندروميدا بتتحرك ناحيتنا. وإنت لأ.', 'أنا النسخة اللي بتتحرك. إنت النسخة اللي بتتفرج.'],
-  spike: ['ده مسمار. لو اتجمع مع غيره هيتحول لمشكلة وجودية.', 'المسامير بتحب تفضل ثابتة. زي نظرية أينشتاين، بس أقل أناقة.', 'أنا بشفط الضوء، والمسمار ده بيشفط ثقتي.', 'ممكن أبلع المسمار ده؟ لأ؟ تمام، هتفاداه.', 'الشوك ده مش مرحّب بيا. عادي، أنا كمان مش مرحّب بالشوك.'],
-  wall: ['بتسلّق الحيطة زي ما الضوء بيتسلّق الانحناء. بس أنا بتعب.', 'قفز الحيطة. ميكانيكا كمّية غير معتمدة.', 'حيطة بتقاومني؟ أنا حرفيًا بحنيها.'],
-  bounce: ['نطّاطة. أخيرًا حاجة بترد على جاذبيتي بنفس الأسلوب.', 'ده مش قفز. ده تحدي صغير للجاذبية، وأنا الفايز.', 'مرجحة كونية بالمجان. أقبلها.'],
-  crumble: ['الأرض بتتفتت بثقة. غريبة، دي عادة شغلتي أنا.', 'الأرض بتتحلل. أنا بتفرج بس على فكرة الاحتمال.', 'منصة بتمشي من تحت رجلي. أنا ماليش رجلين أصلًا.'],
-  cp: ['مجرة صغيرة! دي حضارة كاملة، وأنا مش هبلعها. المرة دي.', 'نقطة حفظ على شكل مجرة. المجلس بيحاول يراضيني بالحلويات.', 'مجرة حلزونية بتلف لوحدها. أنا بقيت أغير.', 'دي مجرة بتحميني. أول مرة في الكون حد يعمل كده.', 'نقطة رجوع كونية. لو متّ هتلاقيني هنا، بغروري سليم.', 'ضوء ناعم ونجوم صغيرة بتلف. أنا مش هبلع. أنا بس هعدّي.', 'المجرة دي صغيرة بس بتحبني. مرحّب بيها.'],
-  dash: ['اندفاعة! الزمكان لسه بيحاول يحسب مسافتي.', 'ده مش هروب. ده انتقال استراتيجي بتسارع.', 'سرعة محترمة. أنا حتى شفت نفسي من الخلف.', 'بلعت المسافة. والجوع لسه باقي.', 'التمزيق شغال. بس عليهم هما، مش عليا.'],
-  kill: ['تمزيق. بدون ضغينة، لكن بكل ترحيب.', 'سوري، دخلت أفق الحدث بتاعي من غير موعد.', 'ده اللي بيحصل لما تقف في طريق كتلة بدأت تفقد صبرها.', 'اتحول لمعلومة. معلومة قصيرة وغير مفيدة.', 'كان لازم تعدّي بالأدب. أنا ثقب أسود، مش مطب.', 'بقى طيف في أفق الحدث. شكله مرتاح.'],
-  reflect: ['رجّعتلك الكورة. ده أسلوب كوني في رد الهدايا.', 'الارتداد فن قديم، عمره من أول انفجار عظيم.', 'عدّيتها من أفق الحدث ورجّعتها بنفس الفرحة.', 'أنا بوفّر الطاقة. الأذى بيرجع للمرسل.', 'الحرّاس بيهدوني كور، وأنا برجّعها بخصم الضرايب.'],
-  enemy: ['العدو ده بيبصلي بحقد. أنا بس بلعت عيد ميلاده السنة اللي فاتت.', 'المجلس بيشتكي إني بشفط كل حاجة. دي مش شكوى، دي مواصفات.', 'كلهم زعلانين مني. الثقوب السودا المفروض تتقابل بالتصفيق.', 'هما مش فاهمين إني ببلع الحاجات الحلوة، والوحشة، وأي حاجة.', 'ده الحارس اللي بلعت كوكبه الأسبوع اللي فات. هيفضل يفكرني.', 'كل عدو هنا عنده سبب شخصي. أنا مش بفتكر الأسباب، بفتكر الوجبات.', 'نجمة صغيرة بتتحرك بنظام. أنا جاي أقلب نظامها كمان.'],
-  shield: ['الدرع اشتغل. أنا مبهور من استعدادي.', 'ضربة اتبلعت في أفق الحدث. أنا بصراحة أحسن منهم.', 'مش وقت أموت. عندي جدول زمني بالمليارات.', 'درع فقاعي: أفق حدث نظيف ومتنقّل.', 'ده مش ضعف. ده ذكاء كوني متخفّي في بالونة.'],
-  time: ['الزمن اتبطّأ. أنا بس مستمر بنفس الغرور.', 'مش بوقف الزمن. بقنعه ياخد وقته.', 'تمدد زمني: عشان تتعلموا إن فيه ناس أسرع مني، بس مش كتير.', 'المنشار دلوقتي بيتحرك زي الأرشيف الحكومي.', 'ده تمدد زمن حقيقي. أينشتاين لو شافه هيقول: أنا قلت كده.'],
-  blink: ['فتحت نفق. الحيطة لسه بتفكر في اللي حصل.', 'المسافة وهم. وأنا خبير أوهام.', 'ثقب دودي صغير. زي خرم في الجيب، بس كوني.', 'اتنقلت خمس خانات. لو حد سأل، كنت هنا طول الوقت.', 'الحيطة اتخطّت بنجاح. من غير ما أستأذن.'],
-  boss: ['ضربة قوية. بس لسه التاج سليم.', 'الزعيم اتخدش. هيقول إنه اتجاهل.', 'ده اسمه ارتداد. بأدب.', 'ضربة صغيرة لهيبة كبيرة.'],
-  bossdie: ['الختم التاني في جيبي. المجلس يتفضل يطبع رخصة جديدة.', 'الزعيم دخل أفق الحدث. معلش، حصل.'],
-  bossdie2: ['الختم الرابع جاهز. والساعة اتأخرت لأول مرة في تاريخها.', 'الوقت وقف. بس بعد ما أنا خلّصت، مش قبل.'],
-};
+// ---------- Options / stats / sound / voice ----------
+const opts = Object.assign({ snd: 1, vib: 1, talk: 0, perf: 0 }, (() => { try { return JSON.parse(localStorage.getItem('void_opts') || '{}'); } catch (e) { return {}; } })());
+const saveOpts = () => { try { localStorage.setItem('void_opts', JSON.stringify(opts)); } catch (e) { } };
+const vib = p => { if (opts.vib && navigator.vibrate) navigator.vibrate(p); };
+let stats = { kills: 0, pokes: 0, ab: {} }, ach = {}, AC = null;
+const SFX = { jump: [300, 620, .1, 'square', .03], die: [420, 50, .4, 'sawtooth', .06], dash: [900, 200, .14, 'sawtooth', .04], kill: [500, 950, .12, 'triangle', .06], cp: [500, 1000, .25, 'sine', .07], win: [400, 1300, .5, 'sine', .07], bounce: [200, 900, .2, 'sine', .06], shield: [300, 700, .2, 'sine', .06], blink: [1200, 300, .15, 'triangle', .05], time: [600, 150, .4, 'sine', .06], boom: [200, 30, .9, 'sawtooth', .12] };
+function sfx(k) {
+  if (!opts.snd || !SFX[k]) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state == 'suspended') AC.resume();
+    const [f0, f1, d, ty, v] = SFX[k], o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = ty; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d);
+  } catch (e) { }
+}
+const VID = new Map(); for (const k in Q) Q[k].forEach((t, i) => VID.set(t, k + '_' + String(i + 1).padStart(2, '0')));
+let va = null; const voiceBusy = () => va && !va.ended && !va.paused;
 let bub = null; const tips = new Set();
-function say(t, d = 2.6) { bub = { t, d }; }
-function tip(k) { if (tips.has(k) || (bub && bub.d > 1)) return; tips.add(k); say(pick(Q[k])); }
+// talk: 0 = text bubbles, 1 = voice-over (voice/<id>.mp3, falls back to text if file missing), 2 = off. force = system hints always show.
+function say(t, d = 2.6, force) {
+  if (!force && opts.talk == 2) return;
+  const id = VID.get(t);
+  if (!force && opts.talk == 1 && opts.snd && id) {
+    const show = () => { bub = { t, d }; };
+    try { if (va) va.pause(); va = new Audio('voice/' + id + '.mp3'); va.onerror = show; const pr = va.play(); if (pr && pr.catch) pr.catch(show); return; } catch (e) { }
+  }
+  bub = { t, d };
+}
+function tip(k) { if (tips.has(k) || (bub && bub.d > 1) || voiceBusy()) return; tips.add(k); say(pick(Q[k])); }
 function talkUpdate(dt) { if (bub && (bub.d -= dt) <= 0) bub = null; }
-function onDeath() { const m = { 5: 'm5', 10: 'm10', 20: 'm20', 40: 'm40' }[lvlDeaths]; say(pick(m ? Q[m] : Q.die), 3); }
-function onWin() { if (!lvlDeaths) say(pick(runT < LEVELS[lvl].par ? Q.fast : Q.clean), 3); }
+function onDeath() { sfx('die'); if (deaths == 1) unlock('d1'); if (deaths >= 50) unlock('d50'); if (deaths >= 200) unlock('d200'); if (boss) { say(pick(Q.bossretry), 3); return; } const m = { 5: 'm5', 10: 'm10', 20: 'm20', 40: 'm40' }[lvlDeaths]; say(pick(m ? Q[m] : Q.die), 3); }
+function onWin() { sfx('win'); if (!lvlDeaths) unlock('clean'); if (!lvlDeaths) say(pick(runT < LEVELS[lvl].par ? Q.fast : Q.clean), 3); }
 function drawBubble(text, x, y) {
   const f = Math.max(13, T * .36); ctx.font = `bold ${f}px system-ui`; const ls = wrap(text, Math.min(CW * .5, T * 9)), w = Math.max(...ls.map(l => ctx.measureText(l).width)) + f * 1.2, h = ls.length * f * 1.3 + f * .8;
   const bx = Math.max(8, Math.min(CW - w - 8, x - w / 2)), by = Math.max(40, y - h - f * 1.2);
@@ -58,8 +59,10 @@ const COMICS = [
   [{ e: '🌀', c: 'العالم التالت: ثقوب دودية. المجلس بنى جدران، ونسي إن فويد أصله ثقب.', s: 1 }, { e: '🧱', c: 'الجدار سمكه ثلاث خانات. فويد شاف فيه فرصة، مش عقبة.', s: 1 }, { e: '✨', c: 'النفق الدودي: بيفتحه بين خانتين، ويقفله قبل ما حد يسأل.', s: 1.2 }],
   [{ e: '🕳️', c: 'الختم الخامس في آخر العالم. وبينه وبين فويد: كل حاجة بتكرهه.', s: 1 }, { e: '📊', c: 'فويد حسب احتمالات النجاة. الحسابات اتفقت على سؤال واحد: إزاي لسه عايش؟', s: .9 }, { e: '😈', c: 'قرر يكمل. مش شجاعة. عناد كوني.', s: 1.2 }],
 ];
+COMICS.splice(7, 0, [{ e: '🕰️', c: 'برج الساعة: كل دور فيه عقرب أكبر من اللي قبله. وفويد داخل من غير ما يسأل مين ساكن فوق.', s: 1 }, { e: '🪜', c: 'الدرج اتبنى بالمقلوب، ومنصاته بتتفتت أول ما تحس بوزن الغرور.', s: .9 }, { e: '🧗', c: 'فويد قرر يطلع. مش علشان الإنجاز... علشان يعرف مين اللي بيرمي الأشواك.', s: 1.2 }]);
+COMICS.splice(11, 0, [{ e: '🌌', c: 'برج الصدع: كل دور فيه شق في الزمكان، والشقوق دي بتبص لفويد بتحدّي.', s: 1 }, { e: '🧪', c: 'الجدران من مادة مظلمة. حتى فويد بيحترمها.', s: .9 }, { e: '🚀', c: 'آخر صعود قبل النهاية. والجاذبية المرة دي في صف فويد... تقريبًا.', s: 1.2 }]);
 let comic = null; const comicOn = () => !!comic && started;
-function onLevelLoad(i) { bub = null; tips.clear(); comic = { i, p: 0, t: performance.now() }; if (i == 2) say('قدرة جديدة: الاندفاعة! الزر ⚡ على اليمين.', 5); if (i == 4) say('قدرة جديدة: الدرع الفقاعي! الزر 🛡️ على اليمين.', 5); if (i == 6) say('قدرة جديدة: تمدد الزمن! الزر ⏳ على اليمين.', 5); if (i == 9) say('قدرة جديدة: النفق الدودي! الزر ✦ فوق زر الاندفاعة.', 5); }
+function onLevelLoad(i) { bub = null; tips.clear(); comic = { i, p: 0, t: performance.now() }; if (i == UNLOCK[0]) say('قدرة جديدة: الاندفاعة! الزر ⚡ على اليمين.', 5, 1); if (i == UNLOCK[1]) say('قدرة جديدة: الدرع الفقاعي! الزر 🛡️ على اليمين.', 5, 1); if (i == UNLOCK[2]) say('قدرة جديدة: تمدد الزمن! الزر ⏳ على اليمين.', 5, 1); if (i == UNLOCK[3]) say('قدرة جديدة: النفق الدودي! الزر ✦ فوق زر الاندفاعة.', 5, 1); }
 function comicTap(x, y) { if ((x > CW - 90 && y < 56) || comic.p >= 2) comic = null; else { comic.p++; comic.t = performance.now(); } }
 function comicRender() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,20,.97)'; ctx.fillRect(0, 0, CW, CH);
@@ -87,7 +90,7 @@ addEventListener('pointermove', e => { mp.x = e.clientX; mp.y = e.clientY; mp.t 
 function menuTap(x, y) {
   mp.x = x; mp.y = y; mp.t = performance.now() / 1000; const R = Math.min(CW, CH) * .21;
   if (Math.hypot(x - CW / 2, y - CH * .5) > R * 1.1) return;
-  pokes++; sq = 1; const now = mp.t;
+  pokes++; sq = 1; stats.pokes++; if (stats.pokes >= 10) unlock('poke'); const now = mp.t;
   if (pokes % 5 == 0) { spin = 1; menuBub = { t: 'طعم الإصبع... مقبول.', u: now + 2.8 }; } else menuBub = { t: pick(MQ), u: now + 2.3 };
 }
 function menuRender() {
@@ -104,38 +107,83 @@ function menuRender() {
 }
 
 // ---------- Screens: level map, replay of all attempts, result with stars ----------
-const BOSS = [5, 8]; let btns = [], rp = null, res = null, hdrTaps = 0;
+const BOSS = [5, 9], TOWERS = [1, 7, 11]; let btns = [], rp = null, res = null, hdrTaps = 0;
 function uiBtn(x, y, w, h, txt, fn) { ctx.fillStyle = '#2a1458'; ctx.strokeStyle = '#b07cff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.min(20, h * .42)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + w / 2, y + h / 2); btns.push({ x, y, w, h, fn }); }
 function toResult() { scr = 'result'; res.t0 = performance.now() / 1000; }
 function scrTap(x, y) {
   if (scr == 'menu') return menuTap(x, y);
   if (scr == 'replay') return toResult();
-  if (scr == 'map' && y < CH * .16 && ++hdrTaps >= 5) { maxLv = LEVELS.length - 1; save(); return; }
+  if (scr == 'map' && y < CH * .12 && x > CW * .3 && x < CW * .7 && ++hdrTaps >= 5) { maxLv = LEVELS.length - 1; save(); return; }
   for (const b of btns) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.fn();
 }
 function endLevel() {
   const par = LEVELS[lvl].par, st = runT <= par ? 3 : runT <= par * 1.6 ? 2 : 1, old = prog[lvl] || { s: 0, t: 1e9 };
   prog[lvl] = { s: Math.max(old.s, st), t: Math.min(old.t, runT) }; maxLv = Math.max(maxLv, Math.min(lvl + 1, LEVELS.length - 1)); save();
-  attempts.push(cur); res = { st, t: runT, d: lvlDeaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
+  if (lvl == 0) unlock('l1'); if (st == 3) unlock('star3'); if (TOWERS.includes(lvl)) unlock('tower'); if (lvl == LEVELS.length - 1) unlock('end'); attempts.push(cur); res = { st, t: runT, d: lvlDeaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
   if (attempts.length > 1) scr = 'replay'; else toResult();
 }
+let sel = -1;
 function mapRender() {
-  btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.96)'; ctx.fillRect(0, 0, CW, CH);
-  const now = performance.now() / 1000, n = LEVELS.length, cols = 6, r = Math.min(CW / 16, CH / 6), gx = (CW - r * 2) / (cols - 1) * .86;
-  ctx.fillStyle = '#e9ddff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.font = `bold ${Math.max(18, CH * .06)}px system-ui`; ctx.fillText('خريطة الكون', CW / 2, CH * .09);
-  ctx.font = `${Math.max(12, CH * .035)}px system-ui`; ctx.textAlign = 'left'; ctx.fillText(`☠ ${deaths}`, 16, CH * .09);
-  const pos = i => { const row = Math.floor(i / cols), c = i % cols, cc = row % 2 ? cols - 1 - c : c; return { x: CW / 2 + (cc - (cols - 1) / 2) * gx, y: CH * (.36 + row * .3) }; };
-  ctx.strokeStyle = 'rgba(176,124,255,.4)'; ctx.lineWidth = 4; ctx.setLineDash([8, 8]); ctx.beginPath(); for (let i = 0; i < n; i++) { const p = pos(i); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke(); ctx.setLineDash([]);
+  btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.97)'; ctx.fillRect(0, 0, CW, CH);
+  const now = performance.now() / 1000, n = LEVELS.length, pad = CW * .07, step = (CW - pad * 2) / (n - 1), r = Math.min(CH * .06, step * .36), amp = CH * .12, cy0 = CH * .4;
+  if (sel < 0 || sel > maxLv) sel = maxLv;
+  ctx.fillStyle = '#e9ddff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.font = `bold ${Math.max(18, CH * .06)}px system-ui`; ctx.fillText('خريطة الكون', CW / 2, CH * .08);
+  ctx.font = `${Math.max(12, CH * .035)}px system-ui`; ctx.textAlign = 'left'; ctx.direction = 'ltr'; ctx.fillText(`☠ ${deaths}`, 16, CH * .08); ctx.direction = 'rtl';
+  uiBtn(CW - Math.min(130, CW * .18) - 12, CH * .03, Math.min(130, CW * .18), CH * .1, 'الرئيسية', () => showMenu());
+  const pos = i => ({ x: pad + i * step, y: cy0 + (i % 2 ? -amp : amp) });
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < n - 1; i++) { const a = pos(i), b = pos(i + 1), on = i < maxLv; ctx.strokeStyle = on ? 'rgba(176,124,255,.95)' : 'rgba(90,80,130,.45)'; ctx.lineWidth = r * (on ? .3 : .22); if (!on) ctx.setLineDash([r * .4, r * .4]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
   ctx.textAlign = 'center';
   for (let i = 0; i < n; i++) {
-    const p = pos(i), open = i <= maxLv, boss = BOSS.includes(i), sv = prog[i] ? prog[i].s : 0;
-    ctx.fillStyle = open ? (boss ? '#5a1a3a' : '#3a1d7a') : '#1b1530'; ctx.strokeStyle = open ? (boss ? '#ff6b8f' : '#b07cff') : '#3a3358'; ctx.lineWidth = i == maxLv ? 4 + Math.sin(now * 4) * 2 : 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `bold ${r * .8}px system-ui`; ctx.fillText(open ? (boss ? '👑' : i + 1) : '🔒', p.x, p.y);
-    if (open) {
-      ctx.font = `${r * .5}px system-ui`; ctx.fillStyle = '#ffd36b'; ctx.fillText('★'.repeat(sv) + '☆'.repeat(3 - sv), p.x, p.y + r * 1.35);
-      ctx.fillStyle = '#cdbfff'; ctx.font = `${r * .4}px system-ui`; ctx.fillText(LEVELS[i].n, p.x, p.y - r * 1.3); btns.push({ x: p.x - r, y: p.y - r, w: r * 2, h: r * 2, fn: () => load(i) });
-    }
+    const p = pos(i), open = i <= maxLv, boss = BOSS.includes(i), sv = prog[i] ? prog[i].s : 0, up = i % 2 == 1;
+    ctx.fillStyle = open ? (boss ? '#5a1a3a' : '#3a1d7a') : '#1b1530'; ctx.strokeStyle = open ? (boss ? '#ff6b8f' : '#b07cff') : '#3a3358'; ctx.lineWidth = i == sel ? 4 + Math.sin(now * 5) * 1.5 : 2.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${r * (open && !boss ? .85 : .95)}px system-ui`; ctx.direction = 'ltr'; ctx.fillText(open ? (boss ? '👑' : i + 1) : '🔒', p.x, p.y + 1); ctx.direction = 'rtl';
+    if (open) { ctx.font = `${r * .55}px system-ui`; ctx.fillStyle = '#ffd36b'; ctx.fillText('★'.repeat(sv) + '☆'.repeat(3 - sv), p.x, p.y + (up ? -r * 1.5 : r * 1.5)); btns.push({ x: p.x - r * 1.2, y: p.y - r * 1.2, w: r * 2.4, h: r * 2.4, fn: () => { if (sel == i) load(i); else sel = i; } }); }
   }
+  const L = LEVELS[sel], sv = prog[sel], f = Math.max(14, CH * .045);
+  ctx.fillStyle = '#e9ddff'; ctx.font = `bold ${f}px system-ui`; ctx.fillText('\u200F' + (sel + 1) + ' — ' + L.n + (BOSS.includes(sel) ? '  👑' : ''), CW / 2, CH * .76);
+  ctx.font = `${f * .8}px system-ui`; ctx.fillStyle = '#cdbfff'; ctx.fillText(sv ? `أفضل وقت ${sv.t.toFixed(1)} ث  •  الهدف ${L.par} ث` : `الهدف ${L.par} ث`, CW / 2, CH * .82);
+  const w = Math.min(CW * .3, 280); uiBtn(CW / 2 - w / 2, CH * .87, w, CH * .1, 'العب ▶', () => load(sel));
+}
+// ---------- Settings (pause) + Achievements ----------
+let setFrom = 'menu';
+const menuEl = () => document.getElementById('menu');
+function showMenu() { menuEl().style.display = 'flex'; scr = 'menu'; started = false; }
+function openSettings(from) { setFrom = from; scr = 'settings'; started = false; stick = null; inp.sax = 0; inp.jump = false; jumpIds.clear(); menuEl().style.display = 'none'; }
+function openAch() { scr = 'ach'; started = false; menuEl().style.display = 'none'; }
+function settingsRender() {
+  btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.97)'; ctx.fillRect(0, 0, CW, CH);
+  const f = Math.max(15, CH * .05); ctx.fillStyle = '#e9ddff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * 1.3}px system-ui`; ctx.fillText('الإعدادات', CW / 2, CH * .08);
+  const rows = [['الصوت (مؤثرات + تعليق)', () => opts.snd ? 'شغّال' : 'مقفول', () => opts.snd ^= 1], ['الاهتزاز', () => opts.vib ? 'شغّال' : 'مقفول', () => opts.vib ^= 1], ['كومنتات فويد', () => ['فقاعات كلام', 'تعليق صوتي', 'من غير كومنتات'][opts.talk], () => opts.talk = (opts.talk + 1) % 3], ['الأداء (الرسوم)', () => ['تلقائي', 'جودة عالية', 'موفّر'][opts.perf], () => { opts.perf = (opts.perf + 1) % 3; perfChanged(); }]];
+  const rh = CH * .105, w = Math.min(CW * .84, 680), x = (CW - w) / 2;
+  rows.forEach((r, i) => { const y = CH * .16 + i * rh * 1.15; ctx.fillStyle = '#e9ddff'; ctx.font = `${f * .85}px system-ui`; ctx.textAlign = 'right'; ctx.fillText(r[0], x + w, y + rh / 2); uiBtn(x, y, w * .42, rh, r[1](), () => { r[2](); saveOpts(); }); });
+  const bw = Math.min(CW * .26, 240), by = CH * .76, bh = CH * .12;
+  if (setFrom == 'game') { uiBtn(CW / 2 - bw * 1.6, by, bw, bh, 'كمّل', () => { scr = 'game'; started = true; }); uiBtn(CW / 2 - bw / 2, by, bw, bh, 'المراحل', () => { scr = 'map'; }); uiBtn(CW / 2 + bw * .6, by, bw, bh, 'القائمة الرئيسية', () => showMenu()); }
+  else uiBtn(CW / 2 - bw / 2, by, bw, bh, 'رجوع', () => showMenu());
+}
+const ACH = [['d1', 'أول موتة', 'مبروك، دخلت النادي'], ['d50', '50 موتة', 'الحمد لله على السلامة'], ['d200', '200 موتة', 'صاحب المكان'], ['l1', 'أول خطوة', 'خلّص المرحلة الأولى'], ['clean', 'نضيف', 'خلّص مرحلة من غير ولا موتة'], ['star3', '3 نجوم', 'خلّص مرحلة بتقييم كامل'], ['k10', 'جزّار الأجرام', 'مزّق 10 أعداء'], ['refl', 'رجّعتلك الكورة', 'رجّع كرة عدو عليه'], ['abil', 'عدّة كاملة', 'استخدم القدرات الأربعة'], ['echo', 'وقفة تأمل', 'خلّي نسخة المستقبل تتريق عليك'], ['poke', 'دغدغة كونية', 'دوس على فويد 10 مرات'], ['boss1', 'كسرت التاج', 'اهزم رئيس المجلس'], ['boss2', 'الوقت وقف', 'اهزم ساعي الزمن'], ['tower', 'فوق السحاب', 'خلّص مرحلة تسلّق'], ['end', 'خلّصت الكون', 'خلّص آخر مرحلة']];
+let toastQ = [], toast = null;
+function unlock(id) { if (ach[id]) return; ach[id] = Date.now(); const a = ACH.find(x => x[0] == id); if (a) toastQ.push(a); save(); }
+function abil(k) { stats.ab[k] = 1; if (stats.ab.d && stats.ab.s && stats.ab.t && stats.ab.b) unlock('abil'); }
+function onKill() { stats.kills++; if (stats.kills >= 10) unlock('k10'); sfx('kill'); }
+function drawToast() {
+  const now = performance.now(); if (!toast && toastQ.length) toast = { a: toastQ.shift(), t0: now }; if (!toast) return;
+  const age = (now - toast.t0) / 1000; if (age > 3.2) { toast = null; return; }
+  const k = Math.min(1, age * 4, (3.2 - age) * 4), f = Math.max(12, CH * .04), w = Math.min(CW * .6, 380), h = f * 3, y = -h + k * (h + 10);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(30,16,70,.96)'; ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect((CW - w) / 2, y, w, h, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffd36b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * .85}px system-ui`; ctx.fillText('🏆 إنجاز جديد', CW / 2, y + h * .3); ctx.fillStyle = '#fff'; ctx.font = `bold ${f}px system-ui`; ctx.fillText(toast.a[1], CW / 2, y + h * .68);
+}
+function achRender() {
+  btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.97)'; ctx.fillRect(0, 0, CW, CH);
+  const got = ACH.filter(a => ach[a[0]]).length; ctx.fillStyle = '#e9ddff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${Math.max(18, CH * .06)}px system-ui`; ctx.fillText(`الإنجازات  ${got}/${ACH.length}`, CW / 2, CH * .08);
+  const cols = 3, gap = CW * .02, cw = (CW - gap * (cols + 1)) / cols, ch = CH * .115, st = CH * .127;
+  ACH.forEach((a, i) => {
+    const on = !!ach[a[0]], c = cols - 1 - (i % cols), x = gap + c * (cw + gap), y = CH * .15 + Math.floor(i / cols) * st;
+    ctx.fillStyle = on ? '#3a1d7a' : '#17112b'; ctx.strokeStyle = on ? '#ffd36b' : '#3a3358'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 10); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = on ? 1 : .5; ctx.fillStyle = on ? '#ffd36b' : '#cdbfff'; ctx.font = `bold ${Math.min(15, ch * .3)}px system-ui`; ctx.fillText((on ? '🏆 ' : '🔒 ') + a[1], x + cw / 2, y + ch * .32); ctx.fillStyle = '#e9ddff'; ctx.font = `${Math.min(12, ch * .24)}px system-ui`; ctx.fillText(a[2], x + cw / 2, y + ch * .7); ctx.globalAlpha = 1;
+  });
+  const bw = Math.min(CW * .26, 240); uiBtn(CW / 2 - bw / 2, CH * .84, bw, CH * .11, 'رجوع', () => showMenu());
 }
 function resultRender() {
   btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.95)'; ctx.fillRect(0, 0, CW, CH);
@@ -147,7 +195,7 @@ function resultRender() {
 }
 function replayRender() {
   const now = performance.now() / 1000, dt = Math.min(.1, now - (rp.l || now)); rp.l = now; rp.t += dt;
-  const win = attempts[attempts.length - 1], spd = Math.max(1, win.length / 20 / 8), ix = Math.floor(rp.t * spd * 20), asp = sprite.naturalHeight / sprite.naturalWidth;
+  const win = attempts[attempts.length - 1], spd = Math.max(1, win.length / 20 / 22), ix = Math.floor(rp.t * spd * 20), asp = sprite.naturalHeight / sprite.naturalWidth;
   ctx.setTransform(DPR * T, 0, 0, DPR * T, -cam.x * T * DPR, -cam.y * T * DPR);
   attempts.forEach((a, k) => {
     if (!a.length) return; const g = a[Math.min(a.length - 1, ix)], isW = k == attempts.length - 1;
