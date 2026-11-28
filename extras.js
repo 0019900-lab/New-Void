@@ -20,25 +20,27 @@ function sfx(k) {
   } catch (e) { }
 }
 const VID = new Map(); for (const k in Q) Q[k].forEach((t, i) => VID.set(t, k + '_' + String(i + 1).padStart(2, '0')));
-let va = null; const voiceBusy = () => va && !va.ended && !va.paused;
+let va = null; const voiceBusy = () => va && !va.ended && !va.paused && !va.error;
 let bub = null; const tips = new Set();
-// talk: 0 = text bubbles, 1 = voice-over (voice/<id>.mp3, falls back to text if file missing), 2 = off. force = system hints always show.
-function say(t, d = 2.6, force) {
+// talk: 0 = text bubbles, 1 = voice-over (voice/<id>.mp3, falls back to text if file missing), 2 = off. force = system hints always show as text.
+// Voice never overlaps or cuts itself: one channel; a new low-priority line is dropped while one is playing, a high-priority line (hi) waits in a 1-slot queue.
+let vq = null;
+function playVoice(t, d, id) { const show = () => { bub = { t, d }; }; try { va = new Audio('voice/' + id + '.mp3'); va.onerror = show; const pr = va.play(); if (pr && pr.catch) pr.catch(show); } catch (e) { show(); } }
+function voicePump() { if (vq && !voiceBusy()) { if (performance.now() - vq.at < 5000) playVoice(vq.t, vq.d, vq.id); vq = null; } }
+function stopVoice() { vq = null; if (!va || va.paused) return; const a = va; let v = 1; const iv = setInterval(() => { v -= .2; if (v <= 0) { clearInterval(iv); a.pause(); } else a.volume = v; }, 40); } // soft fade-out, never an abrupt cut
+function say(t, d = 2.6, force, hi) {
   if (!force && opts.talk == 2) return;
   const id = VID.get(t);
-  if (!force && opts.talk == 1 && opts.snd && id) {
-    const show = () => { bub = { t, d }; };
-    try { if (va) va.pause(); va = new Audio('voice/' + id + '.mp3'); va.onerror = show; const pr = va.play(); if (pr && pr.catch) pr.catch(show); return; } catch (e) { }
-  }
+  if (!force && opts.talk == 1 && opts.snd && id) { if (voiceBusy()) { if (hi) vq = { t, d, id, at: performance.now() }; return; } playVoice(t, d, id); return; }
   bub = { t, d };
 }
 // Anti-spam: global cooldown between Void's comments, random chance, and each hint shown at most twice per session (then rarely).
 let lastChat = 0; const tipN = {};
-function chat(cat, prob = 1, d = 2.6, gap = 14) { if (opts.talk == 2 || performance.now() - lastChat < gap * 1000 || voiceBusy() || (bub && bub.d > 1) || Math.random() > prob) return; lastChat = performance.now(); say(pick(Q[cat]), d); }
-function tip(k) { if (tips.has(k) || (bub && bub.d > 1) || voiceBusy() || performance.now() - lastChat < 12000) return; tips.add(k); tipN[k] = (tipN[k] || 0) + 1; if (tipN[k] > 2 && Math.random() > .2) return; lastChat = performance.now(); say(pick(Q[k])); }
-function talkUpdate(dt) { if (bub && (bub.d -= dt) <= 0) bub = null; }
-function onDeath() { sfx('die'); if (deaths == 1) unlock('d1'); if (deaths >= 50) unlock('d50'); if (deaths >= 200) unlock('d200'); if (boss) { chat('bossretry', .5, 3, 10); return; } const m = { 5: 'm5', 10: 'm10', 20: 'm20', 40: 'm40' }[lvlDeaths]; if (m) { lastChat = performance.now(); say(pick(Q[m]), 3); return; } chat('die', lvlDeaths == 1 ? .7 : .22, 3, 15); }
-function onWin() { sfx('win'); if (!lvlDeaths) unlock('clean'); if (!lvlDeaths) say(pick(runT < LEVELS[lvl].par ? Q.fast : Q.clean), 3); }
+function chat(cat, prob = 1, d = 2.6, gap = 14) { if (opts.talk == 2 || echo || vq || performance.now() - lastChat < gap * 1000 || voiceBusy() || (bub && bub.d > 1) || Math.random() > prob) return; lastChat = performance.now(); say(pick(Q[cat]), d); }
+function tip(k) { if (echo || vq || tips.has(k) || (bub && bub.d > 1) || voiceBusy() || performance.now() - lastChat < 12000) return; tips.add(k); tipN[k] = (tipN[k] || 0) + 1; if (tipN[k] > 2 && Math.random() > .2) return; lastChat = performance.now(); say(pick(Q[k])); }
+function talkUpdate(dt) { voicePump(); if (bub && (bub.d -= dt) <= 0) bub = null; }
+function onDeath() { sfx('die'); echo = null; if (deaths == 1) unlock('d1'); if (deaths >= 50) unlock('d50'); if (deaths >= 200) unlock('d200'); if (boss) { chat('bossretry', .5, 3, 10); return; } const m = { 5: 'm5', 10: 'm10', 20: 'm20', 40: 'm40' }[lvlDeaths]; if (m) { lastChat = performance.now(); say(pick(Q[m]), 3, 0, 1); return; } chat('die', lvlDeaths == 1 ? .7 : .22, 3, 15); }
+function onWin() { sfx('win'); if (!lvlDeaths) unlock('clean'); if (!lvlDeaths) say(pick(runT < LEVELS[lvl].par ? Q.fast : Q.clean), 3, 0, 1); }
 function drawBubble(text, x, y) {
   const f = Math.max(13, T * .36); ctx.font = `bold ${f}px system-ui`; const ls = wrap(text, Math.min(CW * .5, T * 9)), w = Math.max(...ls.map(l => ctx.measureText(l).width)) + f * 1.2, h = ls.length * f * 1.3 + f * .8;
   const bx = Math.max(8, Math.min(CW - w - 8, x - w / 2)), by = Math.max(40, y - h - f * 1.2);
@@ -152,7 +154,7 @@ function mapRender() {
 // ---------- Settings (pause) + Achievements ----------
 let setFrom = 'menu';
 const menuEl = () => document.getElementById('menu');
-function showMenu() { menuEl().style.display = 'flex'; scr = 'menu'; started = false; }
+function showMenu() { stopVoice(); menuEl().style.display = 'flex'; scr = 'menu'; started = false; }
 function openSettings(from) { setFrom = from; scr = 'settings'; started = false; stick = null; inp.sax = 0; inp.jump = false; jumpIds.clear(); menuEl().style.display = 'none'; }
 function openAch() { scr = 'ach'; started = false; menuEl().style.display = 'none'; }
 function settingsRender() {

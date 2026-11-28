@@ -238,8 +238,14 @@ function update(dt) {
   updEnemies(timeT > 0 ? dt * .35 : dt);
   curHint = hints.find(h => (h.d || 0) >= 3 && Math.abs(p.x - h.x) < 6 && Math.abs(p.y - h.y) < 6) || null;
   idle = (ax || inp.jump || !p.on) ? 0 : idle + dt;
-  if (echo) { echo.t += dt; if (!echo.said && echo.t > .7) { echo.said = 1; lastChat = performance.now(); say(pick(Q.echo), 2.6); } if (!echo.bye && echo.t > 3.2) { echo.bye = 1; say(pick(Q.echobye), 2.2); } if (echo.t > 4.2) echo = null; }
-  if (idle > 3.5 && !echo) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0 }; unlock('echo'); } idle = -22; }
+  if (echo) { // event-driven: Void's clone waits until its line has fully finished (and nobody else is talking) before leaving
+    const e = echo, spk = () => voiceBusy() || bub || vq, done = () => performance.now() - e.sp > 500 && !spk(); e.t += dt;
+    if (e.st == 0) { if (e.t > .7 && !spk()) { e.st = 1; e.sp = performance.now(); lastChat = e.sp; say(pick(Q.echo), 2.6); } else if (e.t > 10) { e.st = 3; e.lt = e.t; } }
+    else if (e.st == 1 && (done() || e.t > 14)) { if (Math.random() < .6) { e.st = 2; e.sp = performance.now(); say(pick(Q.echobye), 2.2); } else { e.st = 3; e.lt = e.t; } }
+    else if (e.st == 2 && (done() || e.t > 18)) { e.st = 3; e.lt = e.t; }
+    if (e.lt != null && e.t > e.lt + 1.1) echo = null;
+  }
+  if (idle > 3.5 && !echo && !voiceBusy() && !bub && !vq) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0, st: 0, lt: null, sp: 0 }; unlock('echo'); } idle = -22; }
   // hazards + goal
   for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++) {
     if (ty < 0 || tx < 0 || ty >= H || tx >= W) continue;
@@ -330,11 +336,11 @@ function bossFx(dt) { // boss death: cracking + chain bursts, then a big explosi
   const b = boss, cx = b.x + .4, cy = b.y + .4; b.dy += dt; if (b.boom) return;
   if (Math.random() < dt * 16) { burst(cx + (Math.random() - .5) * 2.2, cy + (Math.random() - .5) * 2.2, 12, ['#ffd36b', '#ff4f6d', '#fff'][Math.random() * 3 | 0], 9); sfx('kill'); vib(15); }
   shake = Math.max(shake, .25 + b.dy * .15);
-  if (b.dy > 2.2) { b.boom = 1; b.gone = 1; burst(cx, cy, 140, '#ffd36b', 18); burst(cx, cy, 70, '#ff4f6d', 14); burst(cx, cy, 40, '#fff', 20); shake = 1.4; flash = 1; sfx('boom'); vib([60, 30, 140]); say(pick(Q.bossboom), 2.6); }
+  if (b.dy > 2.2) { b.boom = 1; b.gone = 1; burst(cx, cy, 140, '#ffd36b', 18); burst(cx, cy, 70, '#ff4f6d', 14); burst(cx, cy, 40, '#fff', 20); shake = 1.4; flash = 1; sfx('boom'); vib([60, 30, 140]); say(pick(Q.bossboom), 2.6, 0, 1); }
 }
 function hurtBoss() {
   const b = boss, cx = b.x + .4, cy = b.y + .4; b.hp--; b.inv = .9; burst(cx, cy, 30, '#ffd36b', 12); shake = .4; hitstop = .1;
-  if (b.hp <= 0) { b.dead = true; b.dy = 0; b.boom = 0; hz.length = 0; orbs.length = 0; state = 'win'; winT = 4.6; shake = .6; hitstop = .25; unlock(b.k == 'Y' ? 'boss2' : 'boss1'); say(pick(b.k == 'Y' ? Q.bossdie2 : Q.bossdie), 3.2); } else chat('boss', .3, 2.2, 8);
+  if (b.hp <= 0) { b.dead = true; b.dy = 0; b.boom = 0; hz.length = 0; orbs.length = 0; state = 'win'; winT = 4.6; shake = .6; hitstop = .25; unlock(b.k == 'Y' ? 'boss2' : 'boss1'); say(pick(b.k == 'Y' ? Q.bossdie2 : Q.bossdie), 3.2, 0, 1); } else chat('boss', .3, 2.2, 8);
 }
 function killEn(e) { e.dead = true; e.dAt = lit.size; burst(e.x + .4, e.y + .4, 22, e.t == 'k' ? '#ff6b6b' : '#ffd36b', 9); shake = .22; hitstop = .06; canDash = true; dashCD = 0; tip('kill'); onKill(); }
 function updEnemies(dt) {
@@ -389,8 +395,8 @@ function updEnemies(dt) {
 }
 function drawEnemies() {
   if (echo) { // a rift opens in spacetime beside Void; his time-clone steps out, mocks him, and steps back in
-    const e = echo, t = e.t, op = Math.min(1, t / .35), k = op * Math.max(0, Math.min(1, (4.2 - t) / .4)), ry = e.fy - .8;
-    const m = Math.min(Math.min(1, Math.max(0, (t - .35) / .55)), Math.min(1, Math.max(0, (3.9 - t) / .5)));
+    const e = echo, t = e.t, op = Math.min(1, t / .35), k = op * Math.max(0, Math.min(1, ((e.lt == null ? 1e9 : e.lt) + 1.1 - t) / .4)), ry = e.fy - .8;
+    const m = Math.min(Math.min(1, Math.max(0, (t - .35) / .55)), Math.min(1, Math.max(0, ((e.lt == null ? 1e9 : e.lt) + .6 - t) / .5)));
     if (k > 0) {
       ctx.save(); ctx.translate(e.rx, ry); ctx.globalAlpha = k;
       if (!lowfx) { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1.4); g.addColorStop(0, 'rgba(190,150,255,.5)'); g.addColorStop(1, 'rgba(190,150,255,0)'); ctx.fillStyle = g; ctx.fillRect(-1.4, -1.6, 2.8, 3.2); }
