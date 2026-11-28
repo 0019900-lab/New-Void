@@ -32,9 +32,12 @@ function say(t, d = 2.6, force) {
   }
   bub = { t, d };
 }
-function tip(k) { if (tips.has(k) || (bub && bub.d > 1) || voiceBusy()) return; tips.add(k); say(pick(Q[k])); }
+// Anti-spam: global cooldown between Void's comments, random chance, and each hint shown at most twice per session (then rarely).
+let lastChat = 0; const tipN = {};
+function chat(cat, prob = 1, d = 2.6, gap = 14) { if (opts.talk == 2 || performance.now() - lastChat < gap * 1000 || voiceBusy() || (bub && bub.d > 1) || Math.random() > prob) return; lastChat = performance.now(); say(pick(Q[cat]), d); }
+function tip(k) { if (tips.has(k) || (bub && bub.d > 1) || voiceBusy() || performance.now() - lastChat < 12000) return; tips.add(k); tipN[k] = (tipN[k] || 0) + 1; if (tipN[k] > 2 && Math.random() > .2) return; lastChat = performance.now(); say(pick(Q[k])); }
 function talkUpdate(dt) { if (bub && (bub.d -= dt) <= 0) bub = null; }
-function onDeath() { sfx('die'); if (deaths == 1) unlock('d1'); if (deaths >= 50) unlock('d50'); if (deaths >= 200) unlock('d200'); if (boss) { say(pick(Q.bossretry), 3); return; } const m = { 5: 'm5', 10: 'm10', 20: 'm20', 40: 'm40' }[lvlDeaths]; say(pick(m ? Q[m] : Q.die), 3); }
+function onDeath() { sfx('die'); if (deaths == 1) unlock('d1'); if (deaths >= 50) unlock('d50'); if (deaths >= 200) unlock('d200'); if (boss) { chat('bossretry', .5, 3, 10); return; } const m = { 5: 'm5', 10: 'm10', 20: 'm20', 40: 'm40' }[lvlDeaths]; if (m) { lastChat = performance.now(); say(pick(Q[m]), 3); return; } chat('die', lvlDeaths == 1 ? .7 : .22, 3, 15); }
 function onWin() { sfx('win'); if (!lvlDeaths) unlock('clean'); if (!lvlDeaths) say(pick(runT < LEVELS[lvl].par ? Q.fast : Q.clean), 3); }
 function drawBubble(text, x, y) {
   const f = Math.max(13, T * .36); ctx.font = `bold ${f}px system-ui`; const ls = wrap(text, Math.min(CW * .5, T * 9)), w = Math.max(...ls.map(l => ctx.measureText(l).width)) + f * 1.2, h = ls.length * f * 1.3 + f * .8;
@@ -98,7 +101,7 @@ function menuRender() {
   const cx = CW / 2, cy = CH * .5, R = Math.min(CW, CH) * .21; let lx, ly;
   if (now - mp.t < 3) { lx = Math.max(-1, Math.min(1, (mp.x - cx) / (CW * .4))); ly = Math.max(-1, Math.min(1, (mp.y - cy) / (CH * .4))); } else { lx = Math.sin(now * .6); ly = Math.cos(now * .4) * .4; }
   sq = Math.max(0, sq - .035); spin = Math.max(0, spin - .022);
-  if (!menuBub && now > nextQ) { menuBub = { t: pick(MI), u: now + 2.6 }; nextQ = now + 8; } if (menuBub && now > menuBub.u) menuBub = null;
+  if (!menuBub && now > nextQ) { menuBub = { t: pick(MI), u: now + 2.6 }; nextQ = now + 22; } if (menuBub && now > menuBub.u) menuBub = null;
   const glow = ctx.createRadialGradient(cx, cy, R * .3, cx, cy, R * 1.6); glow.addColorStop(0, 'rgba(120,70,255,.5)'); glow.addColorStop(1, 'rgba(120,70,255,0)'); ctx.fillStyle = glow; ctx.fillRect(0, 0, CW, CH);
   const s = sq * Math.cos((1 - sq) * 14), blink = (now % 3.7) < .12 ? .82 : 1;
   ctx.save(); ctx.translate(cx + lx * R * .12, cy + ly * R * .08 + Math.sin(now * 2) * R * .04); ctx.rotate(lx * .1 + (1 - spin) * 6.283); ctx.scale(1 + s * .3, (1 - s * .3) * blink);

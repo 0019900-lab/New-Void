@@ -146,7 +146,7 @@ const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
 function burst(x, y, n, col, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = (.3 + Math.random()) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .5 + Math.random() * .5, c: col, s: .06 + Math.random() * .12 }); } }
 function die(force) {
   if (state != 'play') return;
-  if (!force && (shieldT > 0 || inv > 0)) { if (shieldT > 0) { shieldT = 0; shieldCD = 6; inv = 1; burst(P.x + .4, P.y + .4, 24, '#7fe9ff', 9); shake = .15; say(pick(Q.shield), 2.4); } return; }
+  if (!force && (shieldT > 0 || inv > 0)) { if (shieldT > 0) { shieldT = 0; shieldCD = 6; inv = 1; burst(P.x + .4, P.y + .4, 24, '#7fe9ff', 9); shake = .15; chat('shield', .35, 2.4, 10); } return; }
   state = 'dead'; deadT = .55; deaths++; lvlDeaths++; save(); attempts.push(cur); cur = []; if (attempts.length > 40) attempts.shift(); vib(35); for (const h of hints) if (Math.abs(P.x - h.x) < 9 && Math.abs(P.y - h.y) < 7) h.d = (h.d || 0) + 1; onDeath(); cracks.push({ x: P.x + .4, y: Math.min(P.y + .4, H - .6), a: Math.random() * 6.28 }); if (cracks.length > 150) cracks.shift();
   burst(P.x + .4, P.y + .4, 36, '#a66bff', 12); burst(P.x + .4, P.y + .4, 14, '#5ee7ff', 9); shake = .5; hitstop = .07;
 }
@@ -196,7 +196,7 @@ function update(dt) {
   if (shieldT > 0 && (shieldT -= dt) <= 0) shieldCD = 6; inv -= dt; shieldCD -= dt;
   if (timeT > 0 && (timeT -= dt) <= 0) timeCD = 8; timeCD -= dt;
   if (inp.sp) { inp.sp = false; if (lvl >= UNLOCK[1] && shieldCD <= 0 && shieldT <= 0) { shieldT = 4; sfx('shield'); abil('s'); burst(p.x + .4, p.y + .4, 14, '#7fe9ff', 6); } }
-  if (inp.tp) { inp.tp = false; if (lvl >= UNLOCK[2] && timeCD <= 0 && timeT <= 0) { timeT = 3; sfx('time'); abil('t'); burst(p.x + .4, p.y + .4, 18, '#b79cff', 7); say(pick(Q.time), 2.4); } }
+  if (inp.tp) { inp.tp = false; if (lvl >= UNLOCK[2] && timeCD <= 0 && timeT <= 0) { timeT = 3; sfx('time'); abil('t'); burst(p.x + .4, p.y + .4, 18, '#b79cff', 7); chat('time', .35, 2.4, 10); } }
   blinkCD -= dt; if (inp.bp) { inp.bp = false; if (lvl >= UNLOCK[3] && blinkCD <= 0) doBlink(); }
   if (p.on || wd) canDash = true; dashCD -= dt;
   if (inp.dp) { inp.dp = false; if (lvl >= UNLOCK[0] && canDash && dashCD <= 0 && dashT <= 0) { dashT = .16; canDash = false; dashCD = .35; dashDir = ax ? Math.sign(ax) : p.face; p.face = dashDir; squash(1.6, .55); shake = .15; burst(p.x + .4, p.y + .4, 12, '#5ee7ff', 8); tip('dash'); sfx('dash'); abil('d'); } }
@@ -238,8 +238,8 @@ function update(dt) {
   updEnemies(timeT > 0 ? dt * .35 : dt);
   curHint = hints.find(h => (h.d || 0) >= 3 && Math.abs(p.x - h.x) < 6 && Math.abs(p.y - h.y) < 6) || null;
   idle = (ax || inp.jump || !p.on) ? 0 : idle + dt;
-  if (echo) { echo.t += dt; if (!echo.said && echo.t > .7) { echo.said = 1; say(pick(Q.echo), 2.6); } if (!echo.bye && echo.t > 3.2) { echo.bye = 1; say(pick(Q.echobye), 2.2); } if (echo.t > 4.2) echo = null; }
-  if (idle > 3.5 && !echo) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0 }; unlock('echo'); } idle = -8; }
+  if (echo) { echo.t += dt; if (!echo.said && echo.t > .7) { echo.said = 1; lastChat = performance.now(); say(pick(Q.echo), 2.6); } if (!echo.bye && echo.t > 3.2) { echo.bye = 1; say(pick(Q.echobye), 2.2); } if (echo.t > 4.2) echo = null; }
+  if (idle > 3.5 && !echo) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0 }; unlock('echo'); } idle = -22; }
   // hazards + goal
   for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++) {
     if (ty < 0 || tx < 0 || ty >= H || tx >= W) continue;
@@ -322,7 +322,7 @@ function doBlink() { // wormhole blink: teleport up to 5 tiles (through thin wal
   const p = P, d = inp.sax ? Math.sign(inp.sax) : (kbAx() || p.face), ok = x => !S(x + .05, p.y + .05) && !S(x + p.w - .05, p.y + .05) && !S(x + .05, p.y + p.h - .05) && !S(x + p.w - .05, p.y + p.h - .05);
   for (let k = 5; k >= 1; k -= .25) {
     const nx = p.x + d * k;
-    if (ok(nx)) { burst(p.x + .4, p.y + .4, 16, '#b79cff', 6); p.x = nx; burst(p.x + .4, p.y + .4, 16, '#5ee7ff', 6); p.face = d; inv = Math.max(inv, .2); blinkCD = 1.2; squash(.6, 1.3); sfx('blink'); abil('b'); say(pick(Q.blink), 2.2); return; }
+    if (ok(nx)) { burst(p.x + .4, p.y + .4, 16, '#b79cff', 6); p.x = nx; burst(p.x + .4, p.y + .4, 16, '#5ee7ff', 6); p.face = d; inv = Math.max(inv, .2); blinkCD = 1.2; squash(.6, 1.3); sfx('blink'); abil('b'); chat('blink', .3, 2.2, 10); return; }
   }
 }
 let flash = 0;
@@ -334,7 +334,7 @@ function bossFx(dt) { // boss death: cracking + chain bursts, then a big explosi
 }
 function hurtBoss() {
   const b = boss, cx = b.x + .4, cy = b.y + .4; b.hp--; b.inv = .9; burst(cx, cy, 30, '#ffd36b', 12); shake = .4; hitstop = .1;
-  if (b.hp <= 0) { b.dead = true; b.dy = 0; b.boom = 0; hz.length = 0; orbs.length = 0; state = 'win'; winT = 4.6; shake = .6; hitstop = .25; unlock(b.k == 'Y' ? 'boss2' : 'boss1'); say(pick(b.k == 'Y' ? Q.bossdie2 : Q.bossdie), 3.2); } else say(pick(Q.boss), 2.2);
+  if (b.hp <= 0) { b.dead = true; b.dy = 0; b.boom = 0; hz.length = 0; orbs.length = 0; state = 'win'; winT = 4.6; shake = .6; hitstop = .25; unlock(b.k == 'Y' ? 'boss2' : 'boss1'); say(pick(b.k == 'Y' ? Q.bossdie2 : Q.bossdie), 3.2); } else chat('boss', .3, 2.2, 8);
 }
 function killEn(e) { e.dead = true; e.dAt = lit.size; burst(e.x + .4, e.y + .4, 22, e.t == 'k' ? '#ff6b6b' : '#ffd36b', 9); shake = .22; hitstop = .06; canDash = true; dashCD = 0; tip('kill'); onKill(); }
 function updEnemies(dt) {
