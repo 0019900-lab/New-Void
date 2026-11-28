@@ -74,22 +74,29 @@ const LEVELS = [
 ];
 
 const UNLOCK = [2, 4, 6, 10]; // level index where dash / shield / time / blink unlock
-let scr = 'menu', attempts = [], cur = [], frameN = 0, echo = null, maxLv = 0, prog = {};
+let scr = 'menu', attempts = [], route = [], cur = [], frameN = 0, echo = null, maxLv = 0, prog = {};
 // ---------- State ----------
 let G, W, H, lvl = 0, start = { x: 1, y: 1 }, goal = { x: 1, y: 1 };
 let P, state = 'play', deadT = 0, winT = 0, hitstop = 0, shake = 0, time = 0, runT = 0, started = false;
 let deaths = 0, lvlDeaths = 0, jb = 0, cy = 0, wt = 0, wdir = 0, lock = 0, hintT = 7;
 const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(), hints = [], cracks = [], en = [], orbs = [], hz = []; let boss = null; let curHint = null, shieldT = 0, shieldCD = 0, inv = 0, timeT = 0, timeCD = 0, blinkCD = 0, idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1;
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8 }));
-try {
-  const sv = JSON.parse(localStorage.getItem('void_save') || '{}'); deaths = +(sv.deaths || 0); prog = sv.prog || {}; maxLv = sv.maxLv || 0; stats = Object.assign(stats, sv.st || {}); ach = sv.ac || {}; pd = sv.pd || {};
-  if (!sv.v) { const mv = i => i < 7 ? i : i < 10 ? i + 1 : i + 2, np = {}; for (const k in prog) np[mv(+k)] = prog[k]; prog = np; maxLv = mv(maxLv); } // levels were inserted: shift old progress
-} catch (e) { }
-const save = () => { try { localStorage.setItem('void_save', JSON.stringify({ v: 2, deaths, prog, maxLv, st: stats, ac: ach, pd })); } catch (e) { } };
+// ---------- Save slots (named games): each has its own deaths / stars / progress / achievements ----------
+let slot = ''; const SLOTS_KEY = 'void_slots', DEF_SLOT = 'اللاعب', slotKey = n => 'void_save_' + n;
+const readSlots = () => { try { return JSON.parse(localStorage.getItem(SLOTS_KEY) || '[]'); } catch (e) { return []; } };
+function applySave(sv) {
+  deaths = +(sv.deaths || 0); prog = sv.prog || {}; maxLv = sv.maxLv || 0; stats = Object.assign({ kills: 0, pokes: 0, ab: {} }, sv.st || {}); ach = sv.ac || {}; pd = sv.pd || {};
+  if (!sv.v && Object.keys(prog).length) { const mv = i => i < 7 ? i : i < 10 ? i + 1 : i + 2, np = {}; for (const k in prog) np[mv(+k)] = prog[k]; prog = np; maxLv = mv(maxLv); } // levels were inserted: shift old progress
+}
+function loadSlot(n) { slot = n; try { localStorage.setItem('void_slot', n); } catch (e) { } let sv = {}; try { sv = JSON.parse(localStorage.getItem(slotKey(n)) || '{}'); } catch (e) { } applySave(sv); const pb = document.getElementById('play'); if (pb) pb.textContent = 'ابدأ — ' + n; }
+const save = () => { try { localStorage.setItem(slotKey(slot), JSON.stringify({ v: 2, deaths, prog, maxLv, st: stats, ac: ach, pd })); } catch (e) { } };
+function newSlot(n) { const l = readSlots(); if (!l.includes(n)) { l.push(n); try { localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); } catch (e) { } } try { localStorage.setItem(slotKey(n), '{"v":2}'); } catch (e) { } loadSlot(n); }
+function delSlot(n) { let l = readSlots().filter(x => x != n); if (!l.length) l = [DEF_SLOT]; try { localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); localStorage.removeItem(slotKey(n)); } catch (e) { } if (n == slot) loadSlot(l[0]); }
+(() => { let l = readSlots(); if (!l.length) { l = [DEF_SLOT]; try { const old = localStorage.getItem('void_save'); if (old) localStorage.setItem(slotKey(DEF_SLOT), old); localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); } catch (e) { } } let c = ''; try { c = localStorage.getItem('void_slot'); } catch (e) { } loadSlot(l.includes(c) ? c : l[0]); })();
 const sprite = new Image(); sprite.src = 'void.png';
 
 function load(i) {
-  lvl = i; scr = 'game'; started = true; attempts = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; boss = null; goal = { x: -99, y: -99 };
+  lvl = i; scr = 'game'; started = true; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; boss = null; goal = { x: -99, y: -99 };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = G[y][x];
     if (ch == 'S') { start = { x, y }; G[y][x] = '.'; }
@@ -105,7 +112,8 @@ function load(i) {
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
   jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; dashT = 0; canDash = true;
-  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.inv = 0; boss.hp = 6; } // dying to the boss = restart the whole fight orbs.length = 0; for (const e of en) { if (e.dead && e.dAt >= lit.size) e.dead = false; e.x = e.hx; e.y = e.hy; e.st = 0; e.tm = 0; e.cd = 1.2; e.dir = -1; if (e.t == 'q') { e.ph = Math.PI; e.y = e.hy - 5; } }
+  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
+  orbs.length = 0; for (const e of en) { if (e.dead && e.dAt >= lit.size) e.dead = false; e.x = e.hx; e.y = e.hy; e.st = 0; e.tm = 0; e.cd = 1.2; e.dir = -1; if (e.t == 'q') { e.ph = Math.PI; e.y = e.hy - 5; } }
 }
 
 // ---------- Input: floating analog (left half) + jump (right half) ----------
@@ -147,7 +155,7 @@ function burst(x, y, n, col, sp) { for (let i = 0; i < n; i++) { const a = Math.
 function die(force) {
   if (state != 'play') return;
   if (!force && (shieldT > 0 || inv > 0)) { if (shieldT > 0) { shieldT = 0; shieldCD = 6; inv = 1; burst(P.x + .4, P.y + .4, 24, '#7fe9ff', 9); shake = .15; chat('shield', .35, 2.4, 10); } return; }
-  state = 'dead'; deadT = .55; deaths++; lvlDeaths++; pd[lvl] = lvlDeaths; save(); attempts.push(cur); cur = []; if (attempts.length > 40) attempts.shift(); vib(35); for (const h of hints) if (Math.abs(P.x - h.x) < 9 && Math.abs(P.y - h.y) < 7) h.d = (h.d || 0) + 1; onDeath(); cracks.push({ x: P.x + .4, y: Math.min(P.y + .4, H - .6), a: Math.random() * 6.28 }); if (cracks.length > 150) cracks.shift();
+  state = 'dead'; deadT = .55; deaths++; lvlDeaths++; pd[lvl] = lvlDeaths; save(); attempts.push({ n: route.length, s: cur }); cur = []; if (attempts.length > 40) attempts.shift(); vib(35); for (const h of hints) if (Math.abs(P.x - h.x) < 9 && Math.abs(P.y - h.y) < 7) h.d = (h.d || 0) + 1; onDeath(); cracks.push({ x: P.x + .4, y: Math.min(P.y + .4, H - .6), a: Math.random() * 6.28 }); if (cracks.length > 150) cracks.shift();
   burst(P.x + .4, P.y + .4, 36, '#a66bff', 12); burst(P.x + .4, P.y + .4, 14, '#5ee7ff', 9); shake = .5; hitstop = .07;
 }
 function camTarget() {
@@ -228,7 +236,7 @@ function update(dt) {
     else if (p.x < k.x + 1 && p.x + p.w > k.x && p.y < k.y + 1 && p.y + p.h > k.y) k.t = .3; else { G[k.y][k.x] = 'c'; k.s = 0; }
   }
   for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++)
-    if (G[ty] && G[ty][tx] == 'C' && !lit.has(tx + ',' + ty)) { lit.add(tx + ',' + ty); start = { x: tx, y: ty }; burst(tx + .5, ty + .5, 16, '#7dffb0', 6); tip('cp'); sfx('cp'); }
+    if (G[ty] && G[ty][tx] == 'C' && !lit.has(tx + ',' + ty)) { lit.add(tx + ',' + ty); route.push(...cur); cur = []; start = { x: tx, y: ty }; burst(tx + .5, ty + .5, 16, '#7dffb0', 6); tip('cp'); sfx('cp'); }
   for (let ty = Math.floor(p.y) - 1; ty <= Math.floor(p.y) + 1; ty++) for (let tx = Math.floor(p.x) - 2; tx <= Math.floor(p.x) + 3; tx++) if (G[ty] && G[ty][tx] == '^') tip('spike');
   for (const d of dust) {
     const dx = p.x + .4 - d.x, dy = p.y + .4 - d.y, r2 = dx * dx + dy * dy + .5;
@@ -301,7 +309,7 @@ function render() {
 
   // HUD
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const f = Math.max(14, T * .42); ctx.font = `bold ${f}px system-ui`; ctx.textBaseline = 'top'; ctx.fillStyle = '#e9ddff';
-  if (scr != 'replay') { ctx.direction = 'ltr'; ctx.textAlign = 'left'; ctx.fillText(`☠ ${deaths}   (${lvlDeaths})`, 14, 10); ctx.textAlign = 'right'; ctx.fillText(runT.toFixed(2) + 's', CW - 64, 10); ctx.fillText('☰', CW - 18, 10); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.fillText('\u200F' + (lvl + 1) + ' — ' + LEVELS[lvl].n, CW / 2, 10); }
+  if (scr != 'replay') { ctx.direction = 'ltr'; ctx.textAlign = 'left'; ctx.fillText(`☠ ${lvlDeaths}`, 14, 10); ctx.font = `${f * .62}px system-ui`; ctx.globalAlpha = .75; ctx.fillText('إجمالي ' + deaths, 14, 10 + f * 1.15); ctx.globalAlpha = 1; ctx.font = `bold ${f}px system-ui`; ctx.textAlign = 'right'; ctx.fillText(runT.toFixed(2) + 's', CW - 64, 10); ctx.fillText('☰', CW - 18, 10); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.fillText('\u200F' + (lvl + 1) + ' — ' + LEVELS[lvl].n, CW / 2, 10); }
   if (hintT > 0 && lvl == 0 && started) { ctx.globalAlpha = Math.min(1, hintT); ctx.textAlign = 'center'; ctx.font = `${f * .9}px system-ui`; ctx.fillText('اسحب على الشمال للحركة • اضغط على اليمين للقفز • الحيطة = قفز حيطة', CW / 2, CH - f * 2); ctx.globalAlpha = 1; }
   if (stick) { const R = T * 1.6; ctx.strokeStyle = 'rgba(190,160,255,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(stick.ox, stick.oy, R, 0, 6.283); ctx.stroke(); ctx.fillStyle = 'rgba(150,110,255,.5)'; ctx.beginPath(); ctx.arc(Math.max(stick.ox - R, Math.min(stick.ox + R, stick.x)), stick.oy, R * .4, 0, 6.283); ctx.fill(); }
   if (curHint && state == 'play') { const txt = ({ D: 'الفجوة أوسع من القفزة: اقفز واضغط ⚡ في الهوا', B: 'النطّاطة بتطيّرك أعلى من أي قفزة. وجدار المادة المظلمة مش بيتسلّق.', K: 'الاندفاعة ⚡ بتمزّق الأعداء وبتتشحن تاني بعد كل ضربة', R: 'اندفع ⚡ في الكرة الحمرا: بترجع على الحارس وتقتله', H: 'الدرع 🛡️ بيمتص ضربة واحدة (4 ثواني) وبعدها بتعدّي بأمان ثانية', Z: 'ارجّع كراته بالاندفاعة ⚡ على الزعيم — 6 ضربات. الدرع 🛡️ بيحميك', T: 'المناشير أسرع منك وبتطلع وتنزل مع بعض: اضغط ⏳ وعدّي وهي بطيئة (3 ثواني)', W: 'اضغط ✦ تفتح نفق دودي وتعدّي جدار رفيع (لحد 5 خانات)', V: 'الساعة بترمي حلقات كرات: بطّئ الزمن ⏳ واندفع ⚡ في كرة، ترجع عليه', L: 'الريح الصاعدة بترفعك. اتحرك يمين فوق جدار المادة المظلمة' })[curHint.k]; ctx.font = `bold ${f}px system-ui`; const tw = ctx.measureText(txt).width + f * 2; ctx.fillStyle = 'rgba(20,10,50,.88)'; ctx.strokeStyle = '#5ee7ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(CW / 2 - tw / 2, CH - f * 3.2, tw, f * 2, 10); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, CW / 2, CH - f * 2.2); }
@@ -310,7 +318,7 @@ function render() {
   if (timeT > 0) { ctx.fillStyle = 'rgba(70,50,160,.2)'; ctx.fillRect(0, 0, CW, CH); }
   if (state == 'win' && scr == 'game' && (!boss || winT < 1.4)) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * 2}px system-ui`; ctx.fillStyle = '#bff6ff'; ctx.fillText('✓ المرحلة خلصت!', CW / 2, CH / 2); }
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(1, flash)})`; ctx.fillRect(0, 0, CW, CH); }
-  if (scr == 'menu') menuRender(); else if (scr == 'map') mapRender(); else if (scr == 'replay') replayRender(); else if (scr == 'result') resultRender(); else if (scr == 'settings') settingsRender(); else if (scr == 'ach') achRender(); else if (comicOn()) comicRender(); else renderTalk();
+  if (scr == 'menu') menuRender(); else if (scr == 'map') mapRender(); else if (scr == 'replay') replayRender(); else if (scr == 'result') resultRender(); else if (scr == 'settings') settingsRender(); else if (scr == 'ach') achRender(); else if (scr == 'slots') slotsRender(); else if (comicOn()) comicRender(); else renderTalk();
   drawToast();
 }
 
@@ -340,6 +348,7 @@ function bossFx(dt) { // boss death: cracking + chain bursts, then a big explosi
 }
 function hurtBoss() {
   const b = boss, cx = b.x + .4, cy = b.y + .4; b.hp--; b.inv = .9; burst(cx, cy, 30, '#ffd36b', 12); shake = .4; hitstop = .1;
+  if (b.hp == 3 && !b.ck) { b.ck = 1; sfx('cp'); burst(cx, cy, 24, '#7dffb0', 8); say('نقطة حفظ: وصلت لنص صحة الزعيم. لو متّ هترجع من هنا.', 3.4, 1); }
   if (b.hp <= 0) { b.dead = true; b.dy = 0; b.boom = 0; hz.length = 0; orbs.length = 0; state = 'win'; winT = 4.6; shake = .6; hitstop = .25; unlock(b.k == 'Y' ? 'boss2' : 'boss1'); say(pick(b.k == 'Y' ? Q.bossdie2 : Q.bossdie), 3.2, 0, 1); } else chat('boss', .3, 2.2, 8);
 }
 function killEn(e) { e.dead = true; e.dAt = lit.size; burst(e.x + .4, e.y + .4, 22, e.t == 'k' ? '#ff6b6b' : '#ffd36b', 9); shake = .22; hitstop = .06; canDash = true; dashCD = 0; tip('kill'); onKill(); }
@@ -447,9 +456,9 @@ function drawBtns() {
 let last = 0, acc = 0, fa = 0, fc = 0;
 function frame(t) {
   if (last) { const d = t - last; if (d < 250) { fa += d; if (++fc >= 90) { const av = fa / fc; fa = fc = 0; if (opts.perf == 0 && av > 24) { if (dprCap > 1) { dprCap = Math.max(1, dprCap - .25); resize(); } else lowfx = true; } } } } // auto quality: lower resolution, then effects, if FPS drops
-  acc += Math.min((t - last) / 1000, .1); last = t; while (acc >= 1 / 60) { if (started) update(1 / 60); acc -= 1 / 60; } render(); requestAnimationFrame(frame); }
+  acc += Math.min((t - last) / 1000, .1); last = t; while (acc >= 1 / 60) { if (started) { try { update(1 / 60); } catch (er) { console.error(er); if (state == 'win') winT = 0; } } acc -= 1 / 60; } try { render(); } catch (er) { console.error(er); } requestAnimationFrame(frame); }
 load(0); ready = true; scr = 'menu'; started = false; requestAnimationFrame(frame);
-document.getElementById('ach').onclick = () => openAch(); document.getElementById('set').onclick = () => openSettings('menu');
+document.getElementById('ach').onclick = () => openAch(); document.getElementById('set').onclick = () => openSettings('menu'); document.getElementById('sv').onclick = () => openSlots();
 document.getElementById('play').onclick = async () => {
   document.getElementById('menu').style.display = 'none'; scr = 'map'; started = false;
   try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) { }

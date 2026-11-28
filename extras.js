@@ -30,7 +30,7 @@ let bub = null; const tips = new Set();
 // Voice never overlaps or cuts itself: one channel; a new low-priority line is dropped while one is playing, a high-priority line (hi) waits in a 1-slot queue.
 Q.echo.shift(); // first echo line mentions '3 seconds' - doesn't fit a long idle
 let vq = null;
-function playVoice(t, d, id) { const tok = ++vTok, show = () => { if (tok == vTok && opts.talk == 1) bub = { t, d }; }; /* text only if the audio truly failed, never together with sound */ try { va.onerror = show; va.volume = 1; va.src = 'voice/' + id + '.mp3'; const pr = va.play(); if (pr && pr.catch) pr.catch(show); } catch (e) { show(); } }
+function playVoice(t, d, id) { const tok = ++vTok, show = () => { }; /* text only if the audio truly failed, never together with sound */ try { va.onerror = show; va.volume = 1; va.src = 'voice/' + id + '.mp3'; const pr = va.play(); if (pr && pr.catch) pr.catch(show); } catch (e) { show(); } }
 function voicePump() { if (vq && !voiceBusy()) { if (performance.now() - vq.at < 5000) playVoice(vq.t, vq.d, vq.id); vq = null; } }
 function stopVoice() { vq = null; if (va.paused) return; const a = va; let v = 1; const iv = setInterval(() => { v -= .2; if (v <= 0) { clearInterval(iv); a.pause(); } else a.volume = v; }, 40); } // soft fade-out, never an abrupt cut
 function say(t, d = 2.6, force, hi) {
@@ -38,6 +38,7 @@ function say(t, d = 2.6, force, hi) {
   if (force && opts.talk == 1) { toastQ.push(['n', t, '', 'ℹ️ تنبيه']); return; } // system hints never show as a bubble while voice-over is selected
   const id = VID.get(t);
   if (!force && opts.talk == 1 && opts.snd && id) { if (voiceBusy()) { if (hi) vq = { t, d, id, at: performance.now() }; return; } playVoice(t, d, id); return; }
+  if (opts.talk == 1) return; // voice mode: never a bubble next to the voice
   bub = { t, d };
 }
 // Anti-spam: global cooldown between Void's comments, random chance, and each hint shown at most twice per session (then rarely).
@@ -130,7 +131,7 @@ function scrTap(x, y) {
 function endLevel() {
   const par = LEVELS[lvl].par, st = runT <= par ? 3 : runT <= par * 1.6 ? 2 : 1, old = prog[lvl] || { s: 0, t: 1e9 };
   prog[lvl] = { s: Math.max(old.s, st), t: Math.min(old.t, runT) }; maxLv = Math.max(maxLv, Math.min(lvl + 1, LEVELS.length - 1)); save();
-  if (lvl == 0) unlock('l1'); if (st == 3) unlock('star3'); if (TOWERS.includes(lvl)) unlock('tower'); if (lvl == LEVELS.length - 1) unlock('end'); delete pd[lvl]; attempts.push(cur); res = { st, t: runT, d: lvlDeaths, tot: deaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
+  if (lvl == 0) unlock('l1'); if (st == 3) unlock('star3'); if (TOWERS.includes(lvl)) unlock('tower'); if (lvl == LEVELS.length - 1) unlock('end'); delete pd[lvl]; attempts.push({ n: route.length, s: cur }); res = { st, t: runT, d: lvlDeaths, tot: deaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
   if (attempts.length > 1) scr = 'replay'; else toResult();
 }
 let sel = -1;
@@ -160,13 +161,13 @@ function mapRender() {
 // ---------- Settings (pause) + Achievements ----------
 let setFrom = 'menu';
 const menuEl = () => document.getElementById('menu');
-function showMenu() { stopVoice(); menuEl().style.display = 'flex'; scr = 'menu'; started = false; }
+function showMenu() { stopVoice(); const pb = document.getElementById('play'); if (pb) pb.textContent = 'ابدأ — ' + slot; menuEl().style.display = 'flex'; scr = 'menu'; started = false; }
 function openSettings(from) { setFrom = from; scr = 'settings'; started = false; stick = null; inp.sax = 0; inp.jump = false; jumpIds.clear(); menuEl().style.display = 'none'; }
 function openAch() { scr = 'ach'; started = false; menuEl().style.display = 'none'; }
 function settingsRender() {
   btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.97)'; ctx.fillRect(0, 0, CW, CH);
   const f = Math.max(15, CH * .05); ctx.fillStyle = '#e9ddff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * 1.3}px system-ui`; ctx.fillText('الإعدادات', CW / 2, CH * .08);
-  const rows = [['الصوت (مؤثرات + تعليق)', () => opts.snd ? 'شغّال' : 'مقفول', () => opts.snd ^= 1], ['الاهتزاز', () => opts.vib ? 'شغّال' : 'مقفول', () => opts.vib ^= 1], ['كومنتات فويد', () => ['فقاعات كلام', 'تعليق صوتي', 'من غير كومنتات'][opts.talk], () => opts.talk = (opts.talk + 1) % 3], ['الأداء (الرسوم)', () => ['تلقائي', 'جودة عالية', 'موفّر'][opts.perf], () => { opts.perf = (opts.perf + 1) % 3; perfChanged(); }]];
+  const rows = [['الصوت (مؤثرات + تعليق)', () => opts.snd ? 'شغّال' : 'مقفول', () => opts.snd ^= 1], ['الاهتزاز', () => opts.vib ? 'شغّال' : 'مقفول', () => opts.vib ^= 1], ['كومنتات فويد', () => ['فقاعات كلام', 'تعليق صوتي', 'من غير كومنتات'][opts.talk], () => { opts.talk = (opts.talk + 1) % 3; stopVoice(); bub = null; }], ['الأداء (الرسوم)', () => ['تلقائي', 'جودة عالية', 'موفّر'][opts.perf], () => { opts.perf = (opts.perf + 1) % 3; perfChanged(); }]];
   const rh = CH * .105, w = Math.min(CW * .84, 680), x = (CW - w) / 2;
   rows.forEach((r, i) => { const y = CH * .16 + i * rh * 1.15; ctx.fillStyle = '#e9ddff'; ctx.font = `${f * .85}px system-ui`; ctx.textAlign = 'right'; ctx.fillText(r[0], x + w, y + rh / 2); uiBtn(x, y, w * .42, rh, r[1](), () => { r[2](); saveOpts(); }); });
   const bw = Math.min(CW * .26, 240), by = CH * .76, bh = CH * .12;
@@ -206,16 +207,37 @@ function resultRender() {
 }
 function replayRender() {
   const now = performance.now() / 1000, dt = Math.min(.1, now - (rp.l || now)); rp.l = now; rp.t += dt;
-  const win = attempts[attempts.length - 1], spd = Math.max(1, win.length / 20 / 22), ix = Math.floor(rp.t * spd * 20), asp = sprite.naturalHeight / sprite.naturalWidth;
+  const len = a => a.n + a.s.length, fr = (a, ix) => { ix = Math.min(ix, len(a) - 1); return ix < a.n ? route[ix] : a.s[ix - a.n]; };
+  const win = attempts[attempts.length - 1], spd = Math.max(1, len(win) / 20 / 22), ix = Math.floor(rp.t * spd * 20), asp = sprite.naturalHeight / sprite.naturalWidth;
   ctx.setTransform(DPR * T, 0, 0, DPR * T, -cam.x * T * DPR, -cam.y * T * DPR);
   attempts.forEach((a, k) => {
-    if (!a.length) return; const g = a[Math.min(a.length - 1, ix)], isW = k == attempts.length - 1;
-    if (ix >= a.length - 1 && !isW) { ctx.strokeStyle = 'rgba(255,120,170,.7)'; ctx.lineWidth = .06; ctx.beginPath(); ctx.moveTo(g[0] + .2, g[1] + .2); ctx.lineTo(g[0] + .6, g[1] + .6); ctx.moveTo(g[0] + .6, g[1] + .2); ctx.lineTo(g[0] + .2, g[1] + .6); ctx.stroke(); return; }
+    if (!len(a)) return; const g = fr(a, ix), isW = k == attempts.length - 1;
+    if (ix >= len(a) - 1 && !isW) { ctx.strokeStyle = 'rgba(255,120,170,.7)'; ctx.lineWidth = .06; ctx.beginPath(); ctx.moveTo(g[0] + .2, g[1] + .2); ctx.lineTo(g[0] + .6, g[1] + .6); ctx.moveTo(g[0] + .6, g[1] + .2); ctx.lineTo(g[0] + .2, g[1] + .6); ctx.stroke(); return; }
     ctx.globalAlpha = isW ? 1 : .28; ctx.drawImage(sprite, g[0] + .4 - .75, g[1] + .8 - 1.5 + .12, 1.5, 1.5 * asp);
   });
-  ctx.globalAlpha = 1; const g = win[Math.min(win.length - 1, ix)], vw = CW / T;
+  ctx.globalAlpha = 1; const g = fr(win, ix), vw = CW / T;
   cam.x += ((W <= vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, g[0] - vw / 2))) - cam.x) * .15; cam.y += ((H <= 12 ? (H - 12) / 2 : Math.max(0, Math.min(H - 12, g[1] - 6))) - cam.y) * .15;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = '#e9ddff'; ctx.font = `bold ${Math.max(14, CH * .045)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.fillText(`كل محاولاتك مع بعض (${attempts.length}) — الأشباح هي موتاتك السابقة`, CW / 2, 14); ctx.font = '14px system-ui'; ctx.fillText('اضغط للتخطي', CW / 2, CH - 30);
-  if (ix > win.length + 20) toResult();
+  ctx.fillText(`كل محاولاتك مع بعض من أول المرحلة (${attempts.length}) — الأشباح هي موتاتك السابقة`, CW / 2, 14); ctx.font = '14px system-ui'; ctx.fillText('اضغط للتخطي', CW / 2, CH - 30);
+  if (ix > len(win) + 20) toResult();
+}
+
+// ---------- Save slots screen: named games, new game, delete ----------
+function openSlots() { scr = 'slots'; started = false; menuEl().style.display = 'none'; }
+function slotInfo(n) { let sv = {}; try { sv = JSON.parse(localStorage.getItem(slotKey(n)) || '{}'); } catch (er) { } let st = 0, lv = 0; for (const k in (sv.prog || {})) { st += sv.prog[k].s || 0; lv++; } return { d: +(sv.deaths || 0), st, lv }; }
+function slotsRender() {
+  btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.97)'; ctx.fillRect(0, 0, CW, CH);
+  const f = Math.max(15, CH * .05); ctx.fillStyle = '#e9ddff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * 1.3}px system-ui`; ctx.fillText('ملفات اللعب', CW / 2, CH * .08);
+  const l = readSlots(), rh = CH * .11, w = Math.min(CW * .86, 720), x = (CW - w) / 2;
+  l.slice(0, 5).forEach((n, i) => {
+    const y = CH * .15 + i * rh * 1.1, inf = slotInfo(n), on = n == slot;
+    ctx.fillStyle = on ? '#3a1d7a' : '#1b1236'; ctx.strokeStyle = on ? '#ffd36b' : '#5a4a99'; ctx.lineWidth = on ? 3 : 2; ctx.beginPath(); ctx.roundRect(x, y, w, rh, 12); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${f * .9}px system-ui`; ctx.textAlign = 'right'; ctx.fillText(n + (on ? '  ✓' : ''), x + w - 16, y + rh * .33);
+    ctx.font = `${f * .68}px system-ui`; ctx.fillStyle = '#cdbfff'; ctx.fillText(`★ ${inf.st}  •  مراحل ${inf.lv}  •  ☠ ${inf.d}`, x + w - 16, y + rh * .72);
+    btns.push({ x: x + w * .2, y, w: w * .8, h: rh, fn: () => { loadSlot(n); showMenu(); } });
+    uiBtn(x + 8, y + rh * .14, w * .16, rh * .72, 'مسح', () => { if (confirm('تمسح ملف "' + n + '" نهائيًا؟')) delSlot(n); });
+  });
+  const bw = Math.min(CW * .26, 240), by = CH * .8, bh = CH * .12;
+  uiBtn(CW / 2 - bw * 1.1, by, bw, bh, 'لعبة جديدة', () => { if (readSlots().length >= 5) { alert('أقصى عدد 5 ملفات. امسح ملف الأول.'); return; } const n = (prompt('اسم اللعبة الجديدة:') || '').trim().slice(0, 16); if (!n) return; if (readSlots().includes(n)) { alert('الاسم ده موجود. اختار اسم تاني.'); return; } newSlot(n); showMenu(); });
+  uiBtn(CW / 2 + bw * .1, by, bw, bh, 'رجوع', () => showMenu());
 }
