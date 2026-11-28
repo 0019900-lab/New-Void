@@ -24,7 +24,6 @@ const va = new Audio(); va.preload = 'auto';
 const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
 function unlockAudio() { try { va.src = SIL; const p = va.play(); if (p && p.then) p.then(() => va.pause()).catch(() => { }); } catch (e) { } }
 addEventListener('pointerdown', unlockAudio, { once: true }); addEventListener('pointerup', unlockAudio, { once: true }); // mobile blocks audio until a tap: one persistent <audio> element is unlocked by the first touch
-Q.echo.shift(); // first echo line mentions '3 seconds' - doesn't fit a long idle (ids above were already built, so voice files still match)
 
 /* ---------- Void's voice director ----------
    One speaker only. A line is NEVER cut by another: while Void is talking (or for ~1.6s after he stops) new normal lines are dropped,
@@ -96,7 +95,7 @@ const COMICS = [
   cm(['🏆', 'الختم الأخير اتفتح. المجلس كله اتجمّع في قاعة واحدة، وكلهم شكلهم محتاج ينام.'], ['⚖️', 'الرئيس سلّمه الرخصة: جاذبيتك رجعت. بس القمر لسه في المطبخ... بيتحاسب.'], ['🕳️', 'فويد ابتسم. مش علشان كسب. علشان لقى في الرخصة بند جديد: ممنوع بلع الرخصة.'], [1, 1, 1.3]),
 ];
 let comic = null; const comicOn = () => !!comic && started;
-function onLevelLoad(i) { bub = null; tips.clear(); comic = { i, p: 0, t: performance.now() }; if (i == UNLOCK[0]) say('قدرة جديدة: الاندفاعة! الزر ⚡ على اليمين.', 5, 1); if (i == UNLOCK[1]) say('قدرة جديدة: الدرع الفقاعي! الزر 🛡️ على اليمين.', 5, 1); if (i == UNLOCK[2]) say('قدرة جديدة: تمدد الزمن! الزر ⏳ على اليمين.', 5, 1); if (i == UNLOCK[3]) say('قدرة جديدة: النفق الدودي! الزر ✦ على اليمين.', 5, 1); }
+function onLevelLoad(i) { bub = null; tips.clear(); comic = { i, p: 0, t: performance.now() }; if (i == UNLOCK[0]) say('قدرة جديدة: الاندفاعة! الزر ⚡ على اليمين.', 5, 1); if (i == UNLOCK[1]) say('قدرة جديدة: الدرع الفقاعي! الزر 🛡️ على اليمين.', 5, 1); if (i == UNLOCK[2]) say('قدرة جديدة: تمدد الزمن! الزر ⏳ على اليمين.', 5, 1); if (i == UNLOCK[3]) say('قدرة جديدة: النفق الدودي! الزر ✦ على اليمين.', 5, 1); if (i == AB.djump.u) say('قدرة جديدة: القفزة المزدوجة! اضغط قفز تاني في الهوا. بتتجهّز من شاشة القدرات.', 5, 1); }
 function comicDone() { const end = comic && comic.end; comic = null; if (end && afterEnd) { const f = afterEnd; afterEnd = null; f(); } }
 function comicTap(x, y) { if (!comic) return; if ((x > CW - 110 && y < 60) || comic.p >= 2) comicDone(); else { comic.p++; comic.t = performance.now(); } }
 function comicRender() {

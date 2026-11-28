@@ -45,7 +45,7 @@ const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 1
 function runway(n, seq, par) {
   let x = 6; const r = [[2, 9, 1, 1, 'S']];
   let lc = 0; seq.forEach((k, i) => { if (k == 'cp' && (x - lc < 38 || seq.slice(i + 1).reduce((a, q) => a + PW[q], 0) < 26)) return; if (k == 'cp') lc = x; r.push(...PAT[k](x)); x += PW[k]; });
-  r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par };
+  r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par, req: needOf(seq) };
 }
 function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges, n3 (odd) glass+bounce stages
   const H = 3 * (n1 + n2) + 5 * n3 + 5, L = i => H - 5 - 3 * i, r = [[2, H - 2, 2, 1, '^'], [1, H - 2, 1, 1, 'S']];
@@ -58,6 +58,8 @@ function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges,
   r.push([3, y0 - 1, 1, 1, 'C'], [1, y0 + 2, 1, 1, 'B']); // one checkpoint after the spike floors, one before the glass section (never back-to-back)
   return { n: name, w: 6, h: H, r, par };
 }
+const PNEED = { dashgap: ['dash', 'djump'], dashchain: ['dash', 'djump'], shieldwalk: ['shield'], blinkwall: ['blink'], blinkmaze: ['blink'], blinkpit: ['blink'], sawrun: ['time', 'shield', 'blink'] }; // pattern -> abilities of which ONE is needed (loadout screen warns if none is equipped)
+const needOf = seq => { const o = [], seen = new Set(); for (const k of seq) { const g = PNEED[k]; if (g && !seen.has(g.join())) { seen.add(g.join()); o.push(g); } } return o; };
 const LEVELS = [
   runway('أول خطوة', ['spikes', 'pit', 'cp', 'stairs', 'spikes', 'cp', 'bounce', 'wall', 'cp', 'field', 'pit'], 45),
   tower('التسلّق', 10, 10, 7, 100),
@@ -77,30 +79,31 @@ const LEVELS = [
   { n: 'حارس الثقوب', w: 36, h: 12, par: 120, r: [[1, 10, 34, 1, '#'], [5, 7, 4, 1, '#'], [27, 7, 4, 1, '#'], [12, 6, 4, 1, '#'], [20, 6, 4, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'N'], [18, 3, 1, 1, 'A']] },
 ];
 
+LEVELS[5].req = [['dash']]; LEVELS[9].req = [['dash']]; LEVELS[9].rec = ['time']; LEVELS[15].req = [['dash']]; LEVELS[15].rec = ['blink', 'shield'];
 const UNLOCK = [2, 4, 6, 10]; // level index where dash / shield / time / blink unlock
 let scr = 'menu', attempts = [], route = [], cur = [], frameN = 0, echo = null, maxLv = 0, prog = {};
 // ---------- State ----------
 let G, W, H, lvl = 0, start = { x: 1, y: 1 }, goal = { x: 1, y: 1 };
 let P, state = 'play', deadT = 0, winT = 0, hitstop = 0, shake = 0, time = 0, runT = 0, started = false;
 let deaths = 0, lvlDeaths = 0, jb = 0, cy = 0, wt = 0, wdir = 0, lock = 0, hintT = 7;
-const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(), hints = [], cracks = [], en = [], orbs = [], hz = [], wells = []; let boss = null; let curHint = null, shieldT = 0, shieldCD = 0, inv = 0, timeT = 0, timeCD = 0, blinkCD = 0, idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1;
+const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(), hints = [], cracks = [], en = [], orbs = [], hz = [], wells = []; let boss = null; let curHint = null, shieldT = 0, shieldCD = 0, inv = 0, timeT = 0, timeCD = 0, blinkCD = 0, idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1, dj = false;
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8 }));
 // ---------- Save slots (named games): each has its own deaths / stars / progress / achievements ----------
 let slot = ''; const SLOTS_KEY = 'void_slots', DEF_SLOT = 'اللاعب', slotKey = n => 'void_save_' + n;
 const readSlots = () => { try { return JSON.parse(localStorage.getItem(SLOTS_KEY) || '[]'); } catch (e) { return []; } };
 function applySave(sv) {
-  deaths = +(sv.deaths || 0); prog = sv.prog || {}; maxLv = sv.maxLv || 0; stats = Object.assign({ kills: 0, pokes: 0, ab: {} }, sv.st || {}); ach = sv.ac || {}; pd = sv.pd || {};
+  deaths = +(sv.deaths || 0); prog = sv.prog || {}; maxLv = sv.maxLv || 0; stats = Object.assign({ kills: 0, pokes: 0, ab: {} }, sv.st || {}); ach = sv.ac || {}; pd = sv.pd || {}; LO = sv.lo || [];
   if (!sv.v && Object.keys(prog).length) { const mv = i => i < 7 ? i : i < 10 ? i + 1 : i + 2, np = {}; for (const k in prog) np[mv(+k)] = prog[k]; prog = np; maxLv = mv(maxLv); } // levels were inserted: shift old progress
 }
 function loadSlot(n) { slot = n; try { localStorage.setItem('void_slot', n); } catch (e) { } let sv = {}; try { sv = JSON.parse(localStorage.getItem(slotKey(n)) || '{}'); } catch (e) { } applySave(sv); const pb = document.getElementById('play'); if (pb) pb.textContent = 'ابدأ — ' + n; }
-const save = () => { try { localStorage.setItem(slotKey(slot), JSON.stringify({ v: 2, deaths, prog, maxLv, st: stats, ac: ach, pd })); } catch (e) { } };
+const save = () => { try { localStorage.setItem(slotKey(slot), JSON.stringify({ v: 2, deaths, prog, maxLv, st: stats, ac: ach, pd, lo: LO })); } catch (e) { } };
 function newSlot(n) { const l = readSlots(); if (!l.includes(n)) { l.push(n); try { localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); } catch (e) { } } try { localStorage.setItem(slotKey(n), '{"v":2}'); } catch (e) { } loadSlot(n); }
 function delSlot(n) { let l = readSlots().filter(x => x != n); if (!l.length) l = [DEF_SLOT]; try { localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); localStorage.removeItem(slotKey(n)); } catch (e) { } if (n == slot) loadSlot(l[0]); }
 (() => { let l = readSlots(); if (!l.length) { l = [DEF_SLOT]; try { const old = localStorage.getItem('void_save'); if (old) localStorage.setItem(slotKey(DEF_SLOT), old); localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); } catch (e) { } } let c = ''; try { c = localStorage.getItem('void_slot'); } catch (e) { } loadSlot(l.includes(c) ? c : l[0]); })();
 const sprite = new Image(); sprite.src = 'void.png';
 
 function load(i) {
-  lvl = i; if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; goal = { x: -99, y: -99 };
+  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; goal = { x: -99, y: -99 };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = G[y][x];
     if (ch == 'S') { start = { x, y }; G[y][x] = '.'; }
@@ -115,7 +118,7 @@ function load(i) {
 }
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
-  jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; dashT = 0; canDash = true;
+  jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; dashT = 0; canDash = true; dj = false;
   shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
   orbs.length = 0; for (const e of en) { if (e.dead && e.dAt >= lit.size) e.dead = false; e.x = e.hx; e.y = e.hy; e.st = 0; e.tm = 0; e.cd = 1.2; e.dir = -1; if (e.t == 'q') { e.ph = Math.PI; e.y = e.hy - 5; } }
 }
@@ -127,7 +130,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault(); cv.setPointerCapture(e.pointerId);
   if (scr != 'game') return uiDown(e.clientX, e.clientY); if (comicOn()) return comicTap(e.clientX, e.clientY); if (e.clientX > CW - 64 && e.clientY < 64) { openSettings('game'); return; }
   if (e.clientX < CW / 2 && !stick) stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
-  else { const k = btnHit(e.clientX, e.clientY); if (k >= 0) { inp[['dp', 'sp', 'tp', 'bp'][k]] = true; btnFlash[k] = 1; vib(12); } else { jumpIds.add(e.pointerId); press(); } }
+  else { const k = btnHit(e.clientX, e.clientY); if (k >= 0) { inp[AB[actList()[k]].key] = true; btnFlash[k] = 1; vib(12); } else { jumpIds.add(e.pointerId); press(); } }
 });
 cv.addEventListener('pointermove', e => {
   if (!stick || e.pointerId != stick.id) return;
@@ -197,6 +200,7 @@ function update(dt) {
   if (jb > 0) {
     if (cy > 0) { p.vy = -JV; cy = 0; jb = 0; p.on = false; squash(.7, 1.3); sfx('jump'); burst(p.x + .4, p.y + .8, 6, '#8f6bff', 3); }
     else if (wt > 0) { p.vx = -wdir * VMAX * (ax * wdir > 0 ? .5 : .95); p.vy = -JV * .95; lock = WALL_LOCK; wt = 0; jb = 0; p.face = -wdir; squash(.75, 1.25); tip('wall'); sfx('jump'); burst(p.x + (wdir > 0 ? .8 : 0), p.y + .4, 8, '#5ee7ff', 4); }
+    else if (has('djump') && !dj && !p.on && !wd) { p.vy = -JV * .92; dj = true; jb = 0; squash(.75, 1.25); sfx('jump'); tip('djump'); burst(p.x + .4, p.y + .8, 10, '#9dffb0', 5); } // passive double jump
   }
   // gravity: heavier on the way down, cut when jump released, floaty apex
   let g = GRAV;
@@ -209,11 +213,11 @@ function update(dt) {
   // dash (Spaghettification): unlocked from level 2, one per air-time, recharges on ground/wall
   if (shieldT > 0 && (shieldT -= dt) <= 0) shieldCD = 6; inv -= dt; shieldCD -= dt;
   if (timeT > 0 && (timeT -= dt) <= 0) timeCD = 8; timeCD -= dt;
-  if (inp.sp) { inp.sp = false; if (lvl >= UNLOCK[1] && shieldCD <= 0 && shieldT <= 0) { shieldT = 4; sfx('shield'); abil('s'); burst(p.x + .4, p.y + .4, 14, '#7fe9ff', 6); } }
-  if (inp.tp) { inp.tp = false; if (lvl >= UNLOCK[2] && timeCD <= 0 && timeT <= 0) { timeT = 3; sfx('time'); abil('t'); burst(p.x + .4, p.y + .4, 18, '#b79cff', 7); chat('time', .35, 2.4, 10); } }
-  blinkCD -= dt; if (inp.bp) { inp.bp = false; if (lvl >= UNLOCK[3] && blinkCD <= 0) doBlink(); }
-  if (p.on || wd) canDash = true; dashCD -= dt;
-  if (inp.dp) { inp.dp = false; if (lvl >= UNLOCK[0] && canDash && dashCD <= 0 && dashT <= 0) { dashT = .16; canDash = false; dashCD = .35; dashDir = ax ? Math.sign(ax) : p.face; p.face = dashDir; squash(1.6, .55); shake = .15; burst(p.x + .4, p.y + .4, 12, '#5ee7ff', 8); tip('dash'); sfx('dash'); abil('d'); } }
+  if (inp.sp) { inp.sp = false; if (has('shield') && shieldCD <= 0 && shieldT <= 0) { shieldT = 4; sfx('shield'); abil('s'); burst(p.x + .4, p.y + .4, 14, '#7fe9ff', 6); } }
+  if (inp.tp) { inp.tp = false; if (has('time') && timeCD <= 0 && timeT <= 0) { timeT = 3; sfx('time'); abil('t'); burst(p.x + .4, p.y + .4, 18, '#b79cff', 7); chat('time', .35, 2.4, 10); } }
+  blinkCD -= dt; if (inp.bp) { inp.bp = false; if (has('blink') && blinkCD <= 0) doBlink(); }
+  if (p.on || wd) { canDash = true; dj = false; } dashCD -= dt;
+  if (inp.dp) { inp.dp = false; if (has('dash') && canDash && dashCD <= 0 && dashT <= 0) { dashT = .16; canDash = false; dashCD = .35; dashDir = ax ? Math.sign(ax) : p.face; p.face = dashDir; squash(1.6, .55); shake = .15; burst(p.x + .4, p.y + .4, 12, '#5ee7ff', 8); tip('dash'); sfx('dash'); abil('d'); } }
   if (dashT > 0) { dashT -= dt; p.vx = dashDir * 24; p.vy = 0; trail.push({ x: p.x, y: p.y, a: .8 }); if (dashT <= 0) p.vx = dashDir * VMAX * 1.2; }
   // move X
   p.x += p.vx * dt;
@@ -259,7 +263,7 @@ function update(dt) {
     else if (e.st == 2 && (done() || e.t > 18)) { e.st = 3; e.lt = e.t; }
     if (e.lt != null && e.t > e.lt + 1.1) echo = null;
   }
-  if (idle > 60 && !echo && performance.now() - lastEcho > 120000 && !voiceBusy() && !bub && !vq) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0, st: 0, lt: null, sp: 0 }; unlock('echo'); lastEcho = performance.now(); } }
+  if (idle > 20 && !echo && !talkBusy() && !vq) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0, st: 0, lt: null, sp: 0 }; unlock('echo'); lastEcho = performance.now(); idle = 0; } }
   // hazards + goal
   for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++) {
     if (ty < 0 || tx < 0 || ty >= H || tx >= W) continue;

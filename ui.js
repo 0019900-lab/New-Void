@@ -16,6 +16,7 @@ function backAction() {
   if (scr == 'game') { if (comicOn()) { comic = null; return true; } openSettings('game'); return true; } // back during a level = pause, never quit
   if (scr == 'settings') { if (setFrom == 'game') resumeGame(); else showMenu(); return true; }
   if (scr == 'map' || scr == 'ach' || scr == 'slots') { showMenu(); return true; }
+  if (scr == 'loadout') { setScr('map'); return true; }
   if (scr == 'result') { setScr('map'); return true; }
   if (scr == 'ending') { comicDone(); return true; }
   if (scr == 'replay') { toResult(); return true; }
@@ -77,7 +78,7 @@ function drawCosmos(now) {
 function screenVeil() { const k = Math.min(1, (performance.now() - UI.scrT) / 300); if (k < 1) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = `rgba(10,6,24,${(1 - k) * (1 - k)})`; ctx.fillRect(0, 0, CW, CH); } }
 function renderScreen() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.direction = 'rtl'; ctx.globalAlpha = 1; drawCosmos(performance.now() / 1000); UI.items = [];
-  const f = { menu: menuRender, map: mapRender, settings: settingsRender, ach: achRender, slots: slotsRender, result: resultRender, ending: comicRender }[scr]; if (f) f();
+  const f = { menu: menuRender, map: mapRender, settings: settingsRender, ach: achRender, slots: slotsRender, result: resultRender, ending: comicRender, loadout: loadoutRender }[scr]; if (f) f();
   screenVeil(); drawToast();
 }
 
@@ -134,12 +135,12 @@ function mapRender() {
     ctx.fillStyle = open ? (boss ? '#5a1a3a' : sv ? '#2f2a8a' : '#3a1d7a') : '#1b1530'; ctx.strokeStyle = open ? (boss ? '#ff6b8f' : sv ? PAL.cy : PAL.acc) : '#3a3358'; ctx.lineWidth = i == sel ? 4 + Math.sin(now * 5) * 1.2 : 2.5;
     ctx.beginPath(); ctx.arc(p.x, p.y, r * (dn ? .92 : 1), 0, 6.283); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.direction = 'ltr'; ctx.font = `bold ${r * (open && !boss ? .85 : .95)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(open ? (boss ? '👑' : i + 1) : '🔒', p.x, p.y + 1); ctx.direction = 'rtl';
-    if (open) { ctx.font = `${r * .55}px system-ui`; ctx.fillStyle = PAL.gold; ctx.fillText('★'.repeat(sv) + '☆'.repeat(3 - sv), p.x, p.y + (up ? -r * 1.55 : r * 1.55)); UI.items.push({ x: p.x - r * 1.3, y: p.y - r * 1.3, w: r * 2.6, h: r * 2.6, key, fn: () => { if (sel == i) load(i); else { sel = i; sfx('bounce'); } } }); }
+    if (open) { ctx.font = `${r * .55}px system-ui`; ctx.fillStyle = PAL.gold; ctx.fillText('★'.repeat(sv) + '☆'.repeat(3 - sv), p.x, p.y + (up ? -r * 1.55 : r * 1.55)); UI.items.push({ x: p.x - r * 1.3, y: p.y - r * 1.3, w: r * 2.6, h: r * 2.6, key, fn: () => { if (sel == i) enterLevel(i); else { sel = i; sfx('bounce'); } } }); }
   }
   const L = LEVELS[sel], sv = prog[sel], f = Math.max(14, CH * .046);
   panel(CW * .22, CH * .68, CW * .56, CH * .17, 14); txt('\u200F' + (sel + 1) + ' — ' + L.n + (BOSS.includes(sel) ? '  👑' : ''), CW / 2, CH * .725, f, PAL.fg);
   txt(sv ? `أفضل وقت ${sv.t.toFixed(1)} ث   •   الهدف ${L.par} ث   •   ${'★'.repeat(sv.s)}` : `الهدف ${L.par} ث`, CW / 2, CH * .795, f * .75, '#cdbfff', 'center', false);
-  const w = Math.min(CW * .3, 280); uiBtn(CW / 2 - w / 2, CH * .87, w, CH * .105, '▶  العب', () => load(sel), { primary: 1 });
+  const w = Math.min(CW * .3, 280); uiBtn(CW / 2 - w / 2, CH * .87, w, CH * .105, '▶  العب', () => enterLevel(sel), { primary: 1 });
 }
 
 // ---------- settings / pause ----------
@@ -204,7 +205,7 @@ function resultRender() {
   ctx.globalAlpha = 1; txt(`الوقت ${res.t.toFixed(1)} ث${res.best ? ' (رقم جديد!)' : ''}   •   الهدف ${LEVELS[res.i].par} ث`, CW / 2, CH * .54, f * .75, '#cdbfff', 'center', false);
   txt(`موتاتك في المرحلة دي: ${res.d}   •   إجمالي موتاتك: ${res.tot}`, CW / 2, CH * .63, f * .72, '#ffb3c9', 'center', false);
   const w = Math.min(CW * .25, 240), h = CH * .12, y = CH * .8;
-  uiBtn(CW / 2 - w * 1.6, y, w, h, 'المراحل', () => setScr('map')); uiBtn(CW / 2 - w / 2, y, w, h, 'إعادة', () => load(res.i)); if (res.i + 1 < LEVELS.length) uiBtn(CW / 2 + w * .6, y, w, h, 'التالية ▶', () => load(res.i + 1), { primary: 1 });
+  uiBtn(CW / 2 - w * 1.6, y, w, h, 'المراحل', () => setScr('map')); uiBtn(CW / 2 - w / 2, y, w, h, 'إعادة', () => load(res.i)); if (res.i + 1 < LEVELS.length) uiBtn(CW / 2 + w * .6, y, w, h, 'التالية ▶', () => enterLevel(res.i + 1), { primary: 1 });
 }
 function replayRender() {
   const now = performance.now() / 1000, dt = Math.min(.1, now - (rp.l || now)); rp.l = now; rp.t += dt;
@@ -254,17 +255,60 @@ function drawBossBar() {
   for (let i = 0; i < 6; i++) { rr(x + i * (sw + gap), y, sw, 9, 4); ctx.fillStyle = i < boss.hp ? '#ff4f6d' : 'rgba(255,255,255,.14)'; ctx.fill(); }
 }
 function drawResume() { const n = Math.ceil(resumeT / .3), k = 1 - ((resumeT / .3) % 1 || 1); ctx.fillStyle = 'rgba(10,6,24,.35)'; ctx.fillRect(0, 0, CW, CH); txt(String(n), CW / 2, CH / 2, CH * .22 * (1 + (1 - k) * .3), '#fff', 'center', true, 'ltr'); }
-const BTN = [['⚡', '#5ee7ff'], ['🛡️', '#7fe9ff'], ['⏳', '#b79cff'], ['✦', '#e0a8ff']], btnFlash = [0, 0, 0, 0]; // order = unlock order: stacked from the bottom, so the column never has gaps
-function BP(k) { const s = [.85, 1, 1.18][opts.bs == null ? 1 : opts.bs], r = T * .8 * s, pitch = r * 2 + T * .3; return { x: CW - Math.max(10, CW * .018) - r - T * .15, y: CH - T * .45 - r - k * pitch, r }; }
-function btnHit(x, y) { let best = -1, bd = 1e9; for (let k = 0; k < 4; k++) { if (lvl < UNLOCK[k]) continue; const b = BP(k), d = Math.hypot(x - b.x, y - b.y); if (d < b.r * 1.3 && d < bd) { bd = d; best = k; } } return best; }
-function drawBtns() {
-  const fr = [canDash ? Math.max(0, Math.min(1, 1 - dashCD / .35)) : 0, shieldT > 0 ? shieldT / 4 : shieldCD > 0 ? 1 - shieldCD / 6 : 1, timeT > 0 ? timeT / 3 : timeCD > 0 ? 1 - timeCD / 8 : 1, blinkCD > 0 ? 1 - blinkCD / 1.2 : 1];
-  const act = [dashT > 0, shieldT > 0, timeT > 0, false], rdy = [canDash && dashCD <= 0, shieldCD <= 0 && shieldT <= 0, timeCD <= 0 && timeT <= 0, blinkCD <= 0];
-  for (let k = 0; k < 4; k++) {
-    if (lvl < UNLOCK[k]) continue; const b = BP(k), f = btnFlash[k] = Math.max(0, btnFlash[k] - .08), col = BTN[k][1];
-    ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (1 + f * .12), 0, 6.283); ctx.fillStyle = f > 0 ? 'rgba(150,120,255,.55)' : 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,160,255,.22)'; ctx.stroke();
-    ctx.lineWidth = 3.2 + f * 2; ctx.strokeStyle = act[k] ? '#fff' : col; ctx.globalAlpha = rdy[k] || act[k] ? 1 : .8; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + 6.2832 * Math.max(.001, Math.min(1, fr[k]))); ctx.stroke();
-    ctx.globalAlpha = rdy[k] || act[k] ? 1 : .42; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${b.r * .95}px system-ui`; ctx.fillText(BTN[k][0], b.x, b.y + 1); ctx.direction = 'rtl';
+// ---------- abilities registry + loadout (pick 3 slots out of everything unlocked; each level lists what it needs) ----------
+const SLOTS = 3;
+const AB = { // add a new ability = add a row here + its effect in game.js (passive ones have no button/key)
+  dash: { n: 'الاندفاعة', i: '⚡', col: '#5ee7ff', u: 2, key: 'dp', d: 'اندفاعة سريعة بتمزّق الأعداء وبترجّع الكرات. مرة واحدة في الهوا وبتتشحن على الأرض أو الحيطة.' },
+  shield: { n: 'الدرع الفقاعي', i: '🛡️', col: '#7fe9ff', u: 4, key: 'sp', d: 'بيمتص ضربة واحدة وبعدها ثانية أمان. مدته 4 ث وراحته 6 ث.' },
+  time: { n: 'تمدد الزمن', i: '⏳', col: '#b79cff', u: 6, key: 'tp', d: 'بيبطّئ الأعداء والفخاخ والمناشير لـ 3 ث وإنت بتتحرك عادي. راحته 8 ث.' },
+  djump: { n: 'القفزة المزدوجة', i: '🪽', col: '#9dffb0', u: 8, key: null, passive: 1, d: 'سلبية (من غير زرار): قفزة تانية في الهوا، وبتتجدد لما تلمس الأرض أو حيطة.' },
+  blink: { n: 'النفق الدودي', i: '✦', col: '#e0a8ff', u: 10, key: 'bp', d: 'انتقال لحد 5 خانات وبيعدّي الجدران الرفيعة. راحته 1.2 ث.' },
+};
+const ABK = Object.keys(AB); let EQ = [], LO = [], LD = null;
+const has = k => EQ.includes(k), actList = () => EQ.filter(k => !AB[k].passive), poolFor = i => ABK.filter(k => AB[k].u <= i);
+const reqOf = i => (LEVELS[i].req || []).map(g => g.filter(k => AB[k].u <= i)).filter(g => g.length), missOf = (i, eq) => reqOf(i).filter(g => !g.some(k => eq.includes(k)));
+function eqFor(i) { const pool = poolFor(i); if (pool.length <= SLOTS) return pool; const e = LO.filter((k, j) => pool.includes(k) && LO.indexOf(k) == j).slice(0, SLOTS); for (const k of pool) if (e.length < SLOTS && !e.includes(k)) e.push(k); return e; }
+function autoEq(i) { const pool = poolFor(i), n = Math.min(SLOTS, pool.length), G = reqOf(i), R = LEVELS[i].rec || []; let best = null, bs = -1; const go = (st, cur) => { if (cur.length == n) { const sc = G.filter(g => g.some(k => cur.includes(k))).length * 100 + cur.filter(k => LO.includes(k)).length * 5 + cur.filter(k => R.includes(k)).length * 2; if (sc > bs) { bs = sc; best = cur.slice(); } return; } for (let j = st; j < pool.length; j++) { cur.push(pool[j]); go(j + 1, cur); cur.pop(); } }; go(0, []); return (best || []).sort((x, y) => (LO.indexOf(x) + 99 * !LO.includes(x)) - (LO.indexOf(y) + 99 * !LO.includes(y))); } // best set of 3: satisfies the most requirement groups, then keeps your choices
+function enterLevel(i) { if (poolFor(i).length <= SLOTS) load(i); else { LO = eqFor(i); LD = { i, sel: LO.length - 1, warn: 0, info: LO[0] || null }; started = false; setScr('loadout'); } }
+function loadoutRender() {
+  const i = LD.i, L = LEVELS[i], pool = poolFor(i), need = reqOf(i), bad = missOf(i, LO), f = Math.max(13, CH * .04);
+  txt('جهّز قدراتك', CW / 2, CH * .06, Math.max(18, CH * .055)); txt('\u200F' + (i + 1) + ' — ' + L.n + (BOSS.includes(i) ? '  👑' : ''), CW / 2, CH * .12, f * .95, PAL.dim, 'center', false);
+  const ry = CH * .16, rh = CH * .15; panel(CW * .05, ry, CW * .9, rh, 12, .6);
+  if (!need.length) txt('المرحلة دي مش بتحتاج قدرة بعينها — جهّز اللي تحبه', CW / 2, ry + rh * .45, f * .85, PAL.dim, 'center', false);
+  else { const n = need.length, g = 8, cw = (CW * .9 - 16 - g * (n - 1)) / n; need.forEach((grp, j) => { const ok = grp.some(k => LO.includes(k)), x = CW * .05 + 8 + (n - 1 - j) * (cw + g); rr(x, ry + rh * .1, cw, rh * .55, 10); ctx.fillStyle = ok ? 'rgba(40,160,110,.28)' : 'rgba(200,50,90,.32)'; ctx.fill(); ctx.strokeStyle = ok ? '#5dffb0' : PAL.pink; ctx.lineWidth = 1.5; ctx.stroke(); fitTxt((ok ? '✓ ' : '✗ ') + (grp.length > 2 ? grp.map(k => AB[k].i).join(' ') + ' (أي واحدة)' : grp.map(k => AB[k].i + ' ' + AB[k].n).join('  أو  ')), x + cw / 2, ry + rh * .375, cw - 12, f * .85, '#fff'); }); }
+  if (need.length || L.rec) txt(L.rec ? 'بننصحك كمان بـ: ' + L.rec.filter(k => AB[k].u <= i).map(k => AB[k].i + ' ' + AB[k].n).join('  •  ') : 'المطلوب: واحدة من كل مجموعة', CW / 2, ry + rh * .84, f * .72, '#cdbfff', 'center', false);
+  const sy = CH * .34, sh = CH * .21, sw = Math.min(CW * .26, 220), gp = CW * .025, sx0 = CW / 2 - (sw * 3 + gp * 2) / 2;
+  for (let s = 0; s < SLOTS; s++) {
+    const k = LO[s], x = sx0 + (SLOTS - 1 - s) * (sw + gp), on = LD.sel == s; uiBtn(x, sy, sw, sh, '', () => { LD.sel = s; if (LO[s]) LD.info = LO[s]; });
+    rr(x, sy, sw, sh, 16); ctx.fillStyle = k ? 'rgba(20,10,50,.55)' : 'rgba(0,0,0,.25)'; ctx.fill(); if (on) { ctx.strokeStyle = PAL.gold; ctx.lineWidth = 3; ctx.stroke(); }
+    txt(String(s + 1), x + sw - 18, sy + 16, f * .8, PAL.dim, 'center', true, 'ltr');
+    if (k) { txt(AB[k].i, x + sw / 2, sy + sh * .4, sh * .38, '#fff', 'center', false, 'ltr'); fitTxt(AB[k].n + (AB[k].passive ? ' (سلبية)' : ''), x + sw / 2, sy + sh * .8, sw - 14, f * .85, AB[k].col); } else txt('＋ خانة فاضية', x + sw / 2, sy + sh / 2, f * .85, PAL.dim, 'center', false);
   }
+  const py = CH * .585, ph = CH * .16, pw = Math.min(CW * .17, 150), pg = 10, px0 = CW / 2 - (pw * pool.length + pg * (pool.length - 1)) / 2;
+  pool.forEach((k, j) => {
+    const x = px0 + (pool.length - 1 - j) * (pw + pg), eq = LO.includes(k);
+    uiBtn(x, py, pw, ph, '', () => { LD.info = k; LD.warn = 0; if (eq) { LO.splice(LO.indexOf(k), 1); LD.sel = Math.min(LD.sel, LO.length); } else if (LO.length < SLOTS) { LO.push(k); LD.sel = LO.length - 1; } else { LO[LD.sel >= 0 && LD.sel < SLOTS ? LD.sel : SLOTS - 1] = k; } sfx('bounce'); });
+    rr(x, py, pw, ph, 14); ctx.strokeStyle = AB[k].col; ctx.lineWidth = eq ? 3 : 1.2; ctx.globalAlpha = eq ? 1 : .55; ctx.stroke(); ctx.globalAlpha = 1;
+    txt(AB[k].i, x + pw / 2, py + ph * .34, ph * .34, '#fff', 'center', false, 'ltr'); fitTxt(AB[k].n, x + pw / 2, py + ph * .68, pw - 10, f * .72, '#fff'); txt(eq ? '✓ مجهّزة' : AB[k].passive ? 'سلبية' : '', x + pw / 2, py + ph * .9, f * .6, PAL.cy, 'center', true);
+  });
+  if (LD.warn && bad.length) fitTxt('⚠️ ناقصك: ' + bad.map(g => g.map(k => AB[k].n).join(' أو ')).join(' + ') + ' — المرحلة دي صعبة أوي من غيرها', CW / 2, CH * .8, CW * .9, f * .85, PAL.pink);
+  else if (LD.info) fitTxt(AB[LD.info].n + ' — ' + AB[LD.info].d, CW / 2, CH * .8, CW * .92, f * .8, '#e9ddff', 'center', false);
+  const bw = Math.min(CW * .27, 250), by = CH * .865, bh = CH * .11;
+  uiBtn(CW / 2 - bw / 2, by, bw, bh, bad.length ? (LD.warn ? 'ابدأ برضو ▶' : 'ابدأ ▶') : 'ابدأ ▶', () => { if (bad.length && !LD.warn) { LD.warn = 1; sfx('die'); vib(30); return; } save(); load(i); }, bad.length ? (LD.warn ? { danger: 1 } : {}) : { primary: 1 });
+  uiBtn(CW / 2 + bw * .6, by, bw, bh, '✨ ظبّط تلقائي', () => { LO = autoEq(i); LD.sel = LO.length - 1; LD.warn = 0; sfx('cp'); }); uiBtn(CW / 2 - bw * 1.6, by, bw, bh, 'رجوع', () => setScr('map'));
+}
+
+const btnFlash = [0, 0, 0, 0];
+function BP(k) { const s = [.85, 1, 1.18][opts.bs == null ? 1 : opts.bs], r = T * .8 * s, pitch = r * 2 + T * .3; return { x: CW - Math.max(10, CW * .018) - r - T * .15, y: CH - T * .45 - r - k * pitch, r }; }
+function btnHit(x, y) { let best = -1, bd = 1e9; actList().forEach((_, k) => { const b = BP(k), d = Math.hypot(x - b.x, y - b.y); if (d < b.r * 1.3 && d < bd) { bd = d; best = k; } }); return best; }
+function drawBtns() {
+  const st = { dash: [canDash ? Math.max(0, Math.min(1, 1 - dashCD / .35)) : 0, dashT > 0, canDash && dashCD <= 0], shield: [shieldT > 0 ? shieldT / 4 : shieldCD > 0 ? 1 - shieldCD / 6 : 1, shieldT > 0, shieldCD <= 0 && shieldT <= 0], time: [timeT > 0 ? timeT / 3 : timeCD > 0 ? 1 - timeCD / 8 : 1, timeT > 0, timeCD <= 0 && timeT <= 0], blink: [blinkCD > 0 ? 1 - blinkCD / 1.2 : 1, false, blinkCD <= 0] }, A = actList();
+  A.forEach((id, k) => {
+    const [fr, act, rdy] = st[id], b = BP(k), f = btnFlash[k] = Math.max(0, btnFlash[k] - .08), col = AB[id].col;
+    ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (1 + f * .12), 0, 6.283); ctx.fillStyle = f > 0 ? 'rgba(150,120,255,.55)' : 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,160,255,.22)'; ctx.stroke();
+    ctx.lineWidth = 3.2 + f * 2; ctx.strokeStyle = act ? '#fff' : col; ctx.globalAlpha = rdy || act ? 1 : .8; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + 6.2832 * Math.max(.001, Math.min(1, fr))); ctx.stroke();
+    ctx.globalAlpha = rdy || act ? 1 : .42; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${b.r * .95}px system-ui`; ctx.fillText(AB[id].i, b.x, b.y + 1); ctx.direction = 'rtl';
+  });
+  if (has('djump')) { const b = BP(A.length), r = b.r * .6; ctx.globalAlpha = dj ? .35 : 1; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 6.283); ctx.fillStyle = 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = AB.djump.col; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${r * 1.05}px system-ui`; ctx.fillText(AB.djump.i, b.x, b.y + 1); ctx.direction = 'rtl'; }
   ctx.globalAlpha = 1;
 }
