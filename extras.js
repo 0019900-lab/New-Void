@@ -20,16 +20,22 @@ function sfx(k) {
   } catch (e) { }
 }
 const VID = new Map(); for (const k in Q) Q[k].forEach((t, i) => VID.set(t, k + '_' + String(i + 1).padStart(2, '0')));
-let va = null; const voiceBusy = () => va && !va.ended && !va.paused && !va.error;
+const va = new Audio(); va.preload = 'auto'; let vTok = 0;
+const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
+function unlockAudio() { try { va.src = SIL; const p = va.play(); if (p && p.then) p.then(() => va.pause()).catch(() => { }); } catch (e) { } }
+addEventListener('pointerdown', unlockAudio, { once: true }); // one persistent <audio> element, unlocked by the first tap (mobile blocks new Audio().play() otherwise = silent lines)
+let lastEcho = -1e9; const voiceBusy = () => !va.ended && !va.paused && !va.error && va.src && va.src.indexOf('voice/') > -1;
 let bub = null; const tips = new Set();
 // talk: 0 = text bubbles, 1 = voice-over (voice/<id>.mp3, falls back to text if file missing), 2 = off. force = system hints always show as text.
 // Voice never overlaps or cuts itself: one channel; a new low-priority line is dropped while one is playing, a high-priority line (hi) waits in a 1-slot queue.
+Q.echo.shift(); // first echo line mentions '3 seconds' - doesn't fit a long idle
 let vq = null;
-function playVoice(t, d, id) { const show = () => { bub = { t, d }; }; try { va = new Audio('voice/' + id + '.mp3'); va.onerror = show; const pr = va.play(); if (pr && pr.catch) pr.catch(show); } catch (e) { show(); } }
+function playVoice(t, d, id) { const tok = ++vTok, show = () => { if (tok == vTok && opts.talk == 1) bub = { t, d }; }; /* text only if the audio truly failed, never together with sound */ try { va.onerror = show; va.volume = 1; va.src = 'voice/' + id + '.mp3'; const pr = va.play(); if (pr && pr.catch) pr.catch(show); } catch (e) { show(); } }
 function voicePump() { if (vq && !voiceBusy()) { if (performance.now() - vq.at < 5000) playVoice(vq.t, vq.d, vq.id); vq = null; } }
-function stopVoice() { vq = null; if (!va || va.paused) return; const a = va; let v = 1; const iv = setInterval(() => { v -= .2; if (v <= 0) { clearInterval(iv); a.pause(); } else a.volume = v; }, 40); } // soft fade-out, never an abrupt cut
+function stopVoice() { vq = null; if (va.paused) return; const a = va; let v = 1; const iv = setInterval(() => { v -= .2; if (v <= 0) { clearInterval(iv); a.pause(); } else a.volume = v; }, 40); } // soft fade-out, never an abrupt cut
 function say(t, d = 2.6, force, hi) {
   if (!force && opts.talk == 2) return;
+  if (force && opts.talk == 1) { toastQ.push(['n', t, '', 'ℹ️ تنبيه']); return; } // system hints never show as a bubble while voice-over is selected
   const id = VID.get(t);
   if (!force && opts.talk == 1 && opts.snd && id) { if (voiceBusy()) { if (hi) vq = { t, d, id, at: performance.now() }; return; } playVoice(t, d, id); return; }
   bub = { t, d };
@@ -175,9 +181,9 @@ function onKill() { stats.kills++; if (stats.kills >= 10) unlock('k10'); sfx('ki
 function drawToast() {
   const now = performance.now(); if (!toast && toastQ.length) toast = { a: toastQ.shift(), t0: now }; if (!toast) return;
   const age = (now - toast.t0) / 1000; if (age > 3.2) { toast = null; return; }
-  const k = Math.min(1, age * 4, (3.2 - age) * 4), f = Math.max(12, CH * .04), w = Math.min(CW * .6, 380), h = f * 3, y = -h + k * (h + 10);
+  const k = Math.min(1, age * 4, (3.2 - age) * 4), f = Math.max(12, CH * .04), w = toast.a[3] ? Math.min(CW * .85, 640) : Math.min(CW * .6, 380), h = f * 3, y = -h + k * (h + 10);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(30,16,70,.96)'; ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect((CW - w) / 2, y, w, h, 12); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffd36b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * .85}px system-ui`; ctx.fillText('🏆 إنجاز جديد', CW / 2, y + h * .3); ctx.fillStyle = '#fff'; ctx.font = `bold ${f}px system-ui`; ctx.fillText(toast.a[1], CW / 2, y + h * .68);
+  ctx.fillStyle = '#ffd36b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * .85}px system-ui`; ctx.fillText(toast.a[3] || '🏆 إنجاز جديد', CW / 2, y + h * .3); ctx.fillStyle = '#fff'; ctx.font = `bold ${f * (toast.a[3] ? .8 : 1)}px system-ui`; ctx.fillText(toast.a[1], CW / 2, y + h * .68);
 }
 function achRender() {
   btns = []; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = 'rgba(8,4,22,.97)'; ctx.fillRect(0, 0, CW, CH);

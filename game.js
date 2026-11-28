@@ -245,7 +245,7 @@ function update(dt) {
     else if (e.st == 2 && (done() || e.t > 18)) { e.st = 3; e.lt = e.t; }
     if (e.lt != null && e.t > e.lt + 1.1) echo = null;
   }
-  if (idle > 3.5 && !echo && !voiceBusy() && !bub && !vq) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0, st: 0, lt: null, sp: 0 }; unlock('echo'); } idle = -22; }
+  if (idle > 60 && !echo && performance.now() - lastEcho > 120000 && !voiceBusy() && !bub && !vq) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0, st: 0, lt: null, sp: 0 }; unlock('echo'); lastEcho = performance.now(); } }
   // hazards + goal
   for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++) {
     if (ty < 0 || tx < 0 || ty >= H || tx >= W) continue;
