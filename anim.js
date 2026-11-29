@@ -7,7 +7,7 @@ const META = {"ac":[126.13090643935979,133.85718235382586],"s":{"idle":{"k":1.0,
 
 (function () {
   const L = (k, n, c) => { const im = new Image(); im.onerror = () => { ANIM_ERR.push(k); console.warn('anim missing: anim/' + k + '.webp'); }; im.src = 'anim/' + k + '.webp'; ANIM[k] = { im, n, c }; };
-  ['idle', 'idle_alt', 'look', 'run', 'jump', 'wall', 'poke', 'death', 'respawn', 'win', 'echo'].forEach(k => L(k, 16, 4)); L('fx_dash', 8, 4); L('fx_dash2', 15, 4); L('fx_rift', 8, 4);
+  ['idle', 'idle_alt', 'look', 'run', 'jump', 'wall', 'poke', 'death', 'respawn', 'win', 'echo'].forEach(k => L(k, 16, 4)); L('fx_dash', 8, 4); L('fx_dash2', 15, 4); L('fx_rift', 8, 4); L('fx_tp', 16, 4); L('fx_bolt', 8, 4);
   ['body', 'eyes', 'ring'].forEach(k => L(k, 1, 1));
 })();
 const aOK = k => { const a = ANIM[k]; return !!(a && a.im.complete && a.im.naturalWidth); };
@@ -40,8 +40,21 @@ function paPick(p) {
   const f = now * 8, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; // idle with an occasional alt / look-around cycle
   return [v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16];
 }
-function drawFx() { // one-shot effects (dash streak, wormhole rift) in world space
+const tfx = [];
+function teleFx(x0, x1, y, fy, g) { tfx.push({ x0, x1, y, fy, g, t0: performance.now() / 1000 }); }
+function drawTele() { // wormhole blink: vertical rift opens at the start and the end, a lightning tear links them, Void's ghost is squeezed into the start rift
   const now = performance.now() / 1000;
+  for (let i = tfx.length - 1; i >= 0; i--) {
+    const e = tfx[i], a = now - e.t0; if (a > .5) { tfx.splice(i, 1); continue; }
+    ctx.save();
+    if (a < .26 && aOK('fx_bolt')) { const f = 2 + Math.min(5, Math.floor(a / .26 * 6)), len = Math.abs(e.x1 - e.x0) + 3.4, th = 2.4; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a < .16 ? 1 : (.26 - a) / .1; ctx.translate((e.x0 + e.x1) / 2, e.y); ctx.rotate(1.5708); aDraw(ctx, 'fx_bolt', f, -th / 2, -len / 2, th, len); ctx.restore(); ctx.save(); }
+    for (const [x, dl] of [[e.x0, 0], [e.x1, .05]]) { const u = a - dl; if (u < 0 || u > .34 || !aOK('fx_tp')) continue; const f = u < .13 ? u / .13 * 8 : 8 + (u - .13) / .21 * 7; ctx.globalAlpha = 1; aDraw(ctx, 'fx_tp', Math.min(14, f), x - 1.6, e.y - 1.6, 3.2, 3.2); }
+    if (e.g && a < .13) { const u = a / .13, s = 1 - u * u; ctx.globalAlpha = 1 - u * .5; ctx.translate(e.x0, e.y); ctx.scale(e.g.face * (1 + .9 * u) * s, (1 - .75 * u) * s); aDraw(ctx, e.g.an, e.g.af, -VS * .4926, -VS * .5229, VS, VS); }
+    ctx.restore();
+  }
+}
+function drawFx() { // one-shot effects (dash streak, wormhole rift) in world space
+  const now = performance.now() / 1000; drawTele();
   for (let i = afx.length - 1; i >= 0; i--) {
     const f = afx[i], a = now - f.t0; if (a > f.dur) { afx.splice(i, 1); continue; } if (a < 0) continue;
     ctx.save(); ctx.translate((f.follow ? P.x + .4 : f.x) - (f.d || 0) * f.s * .3, f.follow ? P.y + .4 : f.y); ctx.scale(f.d < 0 ? -1 : 1, 1); aDraw(ctx, f.k, f.nf ? f.f0 + a / f.dur * f.nf : a / f.dur * ANIM[f.k].n, -f.s / 2, -f.s / 2, f.s, f.s); ctx.restore();

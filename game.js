@@ -317,9 +317,10 @@ function render() {
   drawDashBeam();
   if (scr == 'game') {
     const p = P, cx = p.x + p.w / 2, cyy = p.y + .8 - VCY, glow = ctx.createRadialGradient(cx, cyy, .1, cx, cyy, .95); glow.addColorStop(0, 'rgba(110,70,255,.28)'); glow.addColorStop(1, 'rgba(110,70,255,0)'); if (!lowfx && state != 'dead') { ctx.fillStyle = glow; ctx.fillRect(cx - .95, cyy - .95, 1.9, 1.9); }
-    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .12); const [an, af, fl] = paPick(p), big = 1, sq = an == 'run' || an == 'idle' || an == 'idle_alt' || an == 'look' ? 0 : .5;
+    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .12); const [an, af, fl] = paPick(p); pa.cur = [an, af]; const big = 1, sq = an == 'run' || an == 'idle' || an == 'idle_alt' || an == 'look' ? 0 : .5;
     let rs = 1; if (an == 'respawn') { const t = Math.min(1, pa.rsT || 0), c1 = 1.7, e = 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); rs = .55 + .45 * e; ctx.globalAlpha = Math.min(1, t * 3.5); }
-    ctx.scale((1 + (p.sx - 1) * sq) * p.face * big * rs, (1 + (p.sy - 1) * sq) * big * rs); if (fl) ctx.scale(fl * p.face, 1); if (an == 'wall') ctx.translate(WALL_SHIFT, 0);
+    let tsx = 1, tsy = 1; const ta = performance.now() / 1000 - (pa.tp0 || -9); if (ta < .34 && state == 'play') { if (ta < .05) ctx.globalAlpha = 0; else { const u = Math.min(1, (ta - .05) / .26), k = Math.pow(1 - u, 2.2), wob = Math.sin(u * 14) * .08 * (1 - u); tsx = 1 + 1.1 * k + wob; tsy = 1 - .55 * k - wob; ctx.globalAlpha = Math.min(1, (ta - .05) / .05); } }
+    ctx.scale((1 + (p.sx - 1) * sq) * p.face * big * rs * tsx, (1 + (p.sy - 1) * sq) * big * rs * tsy); if (fl) ctx.scale(fl * p.face, 1); if (an == 'wall') ctx.translate(WALL_SHIFT, 0);
     if (an == 'run') ctx.translate(0, -Math.abs(Math.sin((pa.rp || 0) * Math.PI / 8)) * .07);
     if (drawDashBody(ctx, an)) { } else if (aDraw(ctx, an, af, -VS * .4926, -VCY - VS * .5229, VS, VS)) { } else if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
     else { ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, -.4, .4, 0, 6.283); ctx.fill(); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(-.2, -.5, .12, .16); ctx.fillRect(.08, -.5, .12, .16); }
@@ -360,7 +361,7 @@ function doBlink() { // wormhole blink: teleport up to 5 tiles (through thin wal
   const p = P, d = inp.sax ? Math.sign(inp.sax) : (kbAx() || p.face), ok = x => !S(x + .05, p.y + .05) && !S(x + p.w - .05, p.y + .05) && !S(x + .05, p.y + p.h - .05) && !S(x + p.w - .05, p.y + p.h - .05);
   for (let k = 5; k >= 1; k -= .25) {
     const nx = p.x + d * k;
-    if (ok(nx)) { burst(p.x + .4, p.y + .4, 16, '#b79cff', 6); afx.push({ k: 'fx_rift', x: p.x + .4, y: p.y + .4, d: 0, t0: performance.now() / 1000, dur: .5, s: 2.2 }); p.x = nx; afx.push({ k: 'fx_rift', x: p.x + .4, y: p.y + .4, d: 0, t0: performance.now() / 1000, dur: .5, s: 2.2 }); burst(p.x + .4, p.y + .4, 16, '#5ee7ff', 6); p.face = d; inv = Math.max(inv, .2); blinkCD = has('recharge') ? .7 : 1.2; squash(.6, 1.3); sfx('blink'); abil('b'); chat('blink', .3, 2.2, 10); return; }
+    if (ok(nx)) { const ox = p.x + .4, cy = p.y + .8 - VCY; burst(ox, cy, 22, '#b79cff', 7); p.x = nx; teleFx(ox, p.x + .4, cy, p.y + p.h, pa.cur ? { an: pa.cur[0], af: pa.cur[1], face: p.face } : null); pa.tp0 = performance.now() / 1000; burst(p.x + .4, cy, 26, '#5ee7ff', 9); shake = Math.max(shake, .12); p.vy *= .5; p.face = d; inv = Math.max(inv, .2); blinkCD = has('recharge') ? .7 : 1.2; sfx('blink'); abil('b'); chat('blink', .3, 2.2, 10); return; }
   }
 }
 let flash = 0;
@@ -390,16 +391,23 @@ function updEnemies(dt) {
   const p = P, px = p.x + .4, py = p.y + .4;
   if (boss && state == 'play') { // boss: hovers, fires orb fans (reflect them with dash), floor spikes in later phases
     const b = boss; b.tm += dt; b.inv -= dt; const ph = b.hp > 4 ? 1 : b.hp > 2 ? 2 : 3;
-    if (b.k == 'A') { const AX = [6, W / 2, W - 6]; b.tp -= dt; if (b.tp <= 0) { const o = b.ai; while (b.ai == o) b.ai = Math.random() * 3 | 0; burst(b.x + .4, b.y + .4, 24, '#b79cff', 8); b.tp = [0, 3.4, 3, 2.6][ph]; b.cd = Math.min(b.cd, .6); sfx('blink'); b.x = AX[b.ai] - .4; burst(b.x + .4, b.y + .4, 24, '#5ee7ff', 8); } b.x = AX[b.ai] - .4 + Math.sin(b.tm * 2) * .6; b.y = 3 + Math.sin(b.tm * 1.3) * .5 - .4; }
-    else { b.x = b.hx + Math.sin(b.tm * (.5 + ph * .15)) * 8 - .4; b.y = 3 + Math.sin(b.tm * 1.3) * .5 - .4; }
-    const cx = b.x + .4, cy = b.y + .4; b.cd -= dt; b.warn = b.cd < .5;
-    if (b.cd <= 0) {
+    if (b.ph0 == null) b.ph0 = ph; if (ph != b.ph0) { if (ph > b.ph0) { b.tr = 1; b.cd = Math.max(b.cd, 1.2); burst(b.x + .4, b.y + .4, 36, '#ff4f6d', 9); burst(b.x + .4, b.y + .4, 24, '#ffd36b', 12); shake = Math.max(shake, .4); sfx('boom'); } b.ph0 = ph; } // phase change: the boss is not a teleporter, so it powers up in place (slows, pulses, shockwave) and then comes back faster
+    b.tr = Math.max(0, (b.tr || 0) - dt); if (b.tr > 0 && Math.random() < dt * 30) { const a = Math.random() * 6.283; parts.push({ x: b.x + .4 + Math.cos(a) * 2.2, y: b.y + .4 + Math.sin(a) * 2.2, vx: -Math.cos(a) * 5, vy: -Math.sin(a) * 5, l: .45, c: '#ff8aa6', s: .1 }); }
+    if (b.k == 'A') { // the only boss with a real teleport: shrinks into a rift, reappears (scale-pop) in a new spot; harmless while it is vanishing/appearing
+      const AX = [6, W / 2, W - 6], pos = () => { b.x = AX[b.ai] - .4 + Math.sin(b.tm * 2) * .6; b.y = 3 + Math.sin(b.tm * 1.3) * .5 - .4; }; b.tp -= dt; if (b.ts == null) { b.ts = 0; b.sc = 1; } pos();
+      if (b.ts == 0 && b.tp <= 0 && !(b.tr > 0)) { b.ts = 1; b.tt = 0; afx.push({ k: 'fx_tp', x: b.x + .4, y: b.y + .4, d: 0, t0: performance.now() / 1000, dur: .5, s: 4 }); burst(b.x + .4, b.y + .4, 24, '#b79cff', 8); sfx('blink'); }
+      else if (b.ts == 1) { b.tt += dt; b.sc = Math.max(0, 1 - b.tt / .2); if (b.tt >= .2) { const o = b.ai; while (b.ai == o) b.ai = Math.random() * 3 | 0; pos(); b.ts = 2; b.tt = 0; b.tp = [0, 3.4, 3, 2.6][ph]; b.cd = Math.min(b.cd, .9); afx.push({ k: 'fx_tp', x: b.x + .4, y: b.y + .4, d: 0, t0: performance.now() / 1000, dur: .5, s: 4 }); burst(b.x + .4, b.y + .4, 24, '#5ee7ff', 8); sfx('blink'); } }
+      else if (b.ts == 2) { b.tt += dt; const u = Math.min(1, b.tt / .3); b.sc = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2); if (u >= 1) { b.ts = 0; b.sc = 1; } }
+    }
+    else { b.sp = (b.sp || 0) + dt * (.5 + ph * .15) * (b.tr > 0 ? .12 : 1); b.x = b.hx + Math.sin(b.sp) * 8 - .4; b.y = 3 + Math.sin(b.tm * 1.3) * .5 - .4; }
+    const cx = b.x + .4, cy = b.y + .4; b.cd -= dt; b.warn = b.cd < .5 || b.tr > 0;
+    if (b.cd <= 0 && !(b.ts > 0)) {
       b.cd = [0, 2.6, 2.3, 2][ph]; const n = (b.k == 'A' ? [0, 3, 5, 7] : [0, 1, 3, 5])[ph], a = Math.atan2(py - cy, px - cx);
       if (b.k == 'Y') { const m = 6 + ph * 2, sp = 4.2 + ph * .6; for (let k = 0; k < m; k++) { const an = b.tm + k * 6.283 / m; orbs.push({ x: cx, y: cy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, rf: false, o: b }); } }
       else for (let k = 0; k < n; k++) { const an = a + (k - (n - 1) / 2) * (b.k == 'A' ? .27 : .35); orbs.push({ x: cx, y: cy, vx: Math.cos(an) * 6.2, vy: Math.sin(an) * 6.2, rf: false, o: b }); }
       if (ph > 1) hz.push({ x: Math.max(1, Math.min(W - 4 - ph, px - 2.5)), w: 3 + ph, t: 1.7 });
     }
-    if (b.inv <= 0 && Math.hypot(px - cx, py - cy) < 1.2) { if (dashT > 0) hurtBoss(); else die(); }
+    if (b.inv <= 0 && (b.sc == null || b.sc > .6) && Math.hypot(px - cx, py - cy) < 1.2) { if (dashT > 0) hurtBoss(); else die(); }
   }
   for (let i = hz.length - 1; i >= 0; i--) { const h = hz[i]; h.t -= dt; if (h.t < .8 && h.t > 0 && state == 'play' && p.y + p.h > 9.55 && p.x + p.w > h.x && p.x < h.x + h.w) die(); if (h.t <= -.2) hz.splice(i, 1); }
   for (const e of en) {
@@ -444,7 +452,9 @@ function drawEnemies() {
   }
   if (shieldT > 0 && state != 'dead') drawShield(P.x + .4, P.y + .8 - VCY, time);
   if (boss && !boss.gone) {
-    ctx.save(); ctx.translate(boss.x + .4 + (boss.dead ? (Math.random() - .5) * .3 : 0), boss.y + .4 + (boss.dead ? (Math.random() - .5) * .3 : 0)); ctx.globalAlpha = boss.inv > 0 && Math.sin(time * 40) > 0 ? .35 : 1;
+    ctx.save(); const tr = boss.tr || 0, jt = boss.dead ? .3 : tr > 0 ? .14 : 0; ctx.translate(boss.x + .4 + (Math.random() - .5) * jt, boss.y + .4 + (Math.random() - .5) * jt);
+    if (tr > 0) { const k = 1 - tr; ctx.strokeStyle = 'rgba(255,120,150,' + (tr * .8) + ')'; ctx.lineWidth = .12 * tr + .02; ctx.beginPath(); ctx.arc(0, 0, 1.2 + k * 4.5, 0, 6.283); ctx.stroke(); ctx.strokeStyle = 'rgba(255,214,107,' + (tr * .6) + ')'; ctx.beginPath(); ctx.arc(0, 0, 1.2 + k * 2.6, 0, 6.283); ctx.stroke(); }
+    const bsc = (boss.sc == null ? 1 : boss.sc) * (1 + Math.sin((1 - tr) * 3.1416) * .25 * (tr > 0 ? 1 : 0)); ctx.scale(bsc, bsc); ctx.globalAlpha = boss.inv > 0 && Math.sin(time * 40) > 0 ? .35 : 1;
     ctx.fillStyle = boss.k == 'Y' ? '#252a55' : boss.k == 'A' ? '#0f2e4a' : '#1a0b33'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, 6.283); ctx.fill();
     if (boss.k == 'Y') { ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = .08; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(time * 3) * .9, Math.sin(time * 3) * .9); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(time * .5) * .6, Math.sin(time * .5) * .6); ctx.stroke(); } if (boss.k == 'A') { ctx.strokeStyle = '#5ee7ff'; ctx.lineWidth = .08; ctx.setLineDash([.2, .15]); ctx.beginPath(); ctx.arc(0, 0, .85, time * 2, time * 2 + 5); ctx.stroke(); ctx.setLineDash([]); } ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = .1; ctx.stroke();
     ctx.fillStyle = '#ffd36b'; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * .3 - .12, -1.05); ctx.lineTo(k * .3, -1.5 + Math.abs(k) * .12); ctx.lineTo(k * .3 + .12, -1.05); ctx.fill(); }
