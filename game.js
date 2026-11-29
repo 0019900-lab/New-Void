@@ -54,11 +54,21 @@ const PAT = {
   blinkdouble: x => [[x, 9, 1, 1, 'W'], [x + 4, 1, 2, 9, '#'], [x + 9, 1, 2, 9, '#']],
   well2: (x, v) => [[x + 2, 10, 3, 1, '^'], [x + 9, 10, 3, 1, '^'], [x + 5, 10, 4, 1, '#'], [x + (v == 1 ? 6 : v == 2 ? 8 : 7), 8, 1, 1, 'O']],
   well3: (x, v) => [[x + 2, 10, 4, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O'], [x + (v == 1 ? 4 : v == 2 ? 10 : 3), 8, 1, 1, '#']],
+
+  // ---- NEW (v33): laser gates 'j' (vertical beam, on/off pulse; dash passes through), cosmic currents '>' '<' (push you sideways) ----
+  laserhall: (x, v) => v == 1 ? [[x + 4, 1, 1, 9, 'j'], [x + 9, 1, 1, 9, 'j'], [x + 14, 1, 1, 9, 'j'], [x + 6, 10, 2, 1, '^'], [x + 11, 10, 2, 1, '^']] : [[x + 5, 1, 1, 9, 'j'], [x + 12, 1, 1, 9, 'j'], [x + 7, 10, 3, 1, '^'], [x + 15, 7, 3, 1, '#']],
+  currentrun: (x, v) => v == 1 ? [[x + 1, 8, 16, 2, '>'], [x + 4, 10, 3, 1, '^'], [x + 12, 10, 3, 1, '^'], [x + 8, 7, 2, 1, '#']] : [[x + 1, 8, 16, 2, '>'], [x + 5, 10, 2, 1, '^'], [x + 11, 10, 2, 1, '^'], [x + 8, 7, 3, 1, '#'], [x + 9, 6, 1, 1, 'e']],
+  counterflow: (x, v) => v == 1 ? [[x + 1, 8, 16, 2, '<'], [x + 5, 9, 1, 1, 'e'], [x + 9, 9, 1, 1, 'e'], [x + 13, 9, 1, 1, 'e']] : [[x + 1, 8, 16, 2, '<'], [x + 6, 9, 1, 1, 'e'], [x + 12, 9, 1, 1, 'e'], [x + 9, 10, 2, 1, '^']],
+  laserblink: (x, v) => v == 1 ? [[x, 9, 1, 1, 'W'], [x + 4, 1, 3, 9, '#'], [x + 10, 1, 1, 9, 'j'], [x + 13, 1, 1, 9, 'j']] : [[x, 9, 1, 1, 'W'], [x + 5, 1, 2, 9, '#'], [x + 10, 1, 1, 9, 'j'], [x + 12, 7, 3, 1, '#'], [x + 13, 6, 1, 1, 'e']],
+  skybridge: (x, v) => [[x + 1, 10, 19, 1, '^'], [x + 1, 8, 3, 1, '#'], [x + 7, v == 1 ? 7 : 8, 3, 1, '#'], [x + 13, 8, 3, 1, '#'], [x + 18, 8, 3, 1, '#'], [x + 5, 9, 1, 1, 'q'], [x + 11, 9, 1, 1, 'q']],
+  lasergauntlet: (x, v) => v == 1 ? [4, 7, 10, 13, 16, 19].map(d => [x + d, 1, 1, 9, 'j']) : [4, 8, 12, 16, 20].map(d => [x + d, 1, 1, 9, 'j']),
+  rooftop: (x, v) => [[x + 1, 10, 18, 1, '^'], [x + 2, 9, 1, 1, 'c'], [x + 5, v == 1 ? 8 : 9, 1, 1, 'c'], [x + 8, 9, 1, 1, 'c'], [x + 11, v == 1 ? 8 : 9, 1, 1, 'c'], [x + 14, 9, 1, 1, 'c'], [x + 17, 9, 1, 1, 'c'], [x + 8, 3, 1, 1, 'm'], [x + 15, 3, 1, 1, 'm']],
+  skylift: x => [[x + 2, 2, 2, 8, 'U'], [x + 5, 3, 7, 1, '#'], [x + 9, 2, 1, 1, 'e'], [x + 12, 10, 2, 1, '^']],
   cp: x => [[x + 2, 9, 1, 1, 'C']],
 };
-const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 14, wall: 10, bounce: 10, dashchain: 24, patrol: 14, guard: 14, starpair: 14, cometzone: 14, gauntlet: 16, shieldwalk: 14, sawrun: 16, blinkwall: 12, blinkpit: 15, blinkmaze: 18, lift: 12, well: 14, gauntlet2: 23, sawrun2: 22, hopstones: 13, lowceil: 11, bridge: 13, pillars: 12, dashtower: 13, skirmish: 14, duelguard: 16, sawrun3: 18, shieldwalk2: 17, shieldwalk3: 17, blinkdouble: 15, well2: 14, well3: 14, cp: 6 };
+const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 14, wall: 10, bounce: 10, dashchain: 24, patrol: 14, guard: 14, starpair: 14, cometzone: 14, gauntlet: 16, shieldwalk: 14, sawrun: 16, blinkwall: 12, blinkpit: 15, blinkmaze: 18, lift: 12, well: 14, gauntlet2: 23, sawrun2: 22, hopstones: 13, lowceil: 11, bridge: 13, pillars: 12, dashtower: 13, skirmish: 14, duelguard: 16, sawrun3: 18, shieldwalk2: 17, shieldwalk3: 17, blinkdouble: 15, well2: 14, well3: 14, laserhall: 18, currentrun: 18, counterflow: 18, laserblink: 16, skybridge: 21, lasergauntlet: 22, rooftop: 20, skylift: 16, cp: 6 };
 // Variants: a piece that repeats inside one level is drawn with a different shape each time (same designed solution, so PNEED is unchanged). VAR = how many shapes a piece has.
-const VAR = { spikes: 3, pit: 2, stairs: 3, field: 2, dashgap: 2, crumble: 2, wall: 2, blinkwall: 3, blinkmaze: 3, well: 3, well2: 3, well3: 3 };
+const VAR = { spikes: 3, pit: 2, stairs: 3, field: 2, dashgap: 2, crumble: 2, wall: 2, laserhall: 2, currentrun: 2, counterflow: 2, laserblink: 2, skybridge: 2, lasergauntlet: 2, rooftop: 2, blinkwall: 3, blinkmaze: 3, well: 3, well2: 3, well3: 3 };
 // Anti-repetition: a piece that would repeat inside a level is swapped for an unused 'sibling' of the same kind (same required ability), so a level keeps meeting new things.
 const GRP = [['spikes', 'pit', 'stairs', 'field', 'hopstones', 'lowceil'], ['crumble', 'wall', 'bounce', 'bridge', 'pillars'], ['dashgap', 'dashchain', 'dashtower'], ['patrol', 'guard', 'starpair', 'cometzone', 'gauntlet', 'skirmish', 'duelguard'], ['sawrun', 'sawrun2', 'sawrun3'], ['shieldwalk', 'shieldwalk2', 'shieldwalk3'], ['blinkwall', 'blinkpit', 'blinkmaze', 'blinkdouble'], ['well', 'well2', 'well3']], GOF = {}; GRP.forEach(g => g.forEach(k => GOF[k] = g));
 const MIRROR = ['well', 'well2', 'well3']; // symmetric pieces: every other copy is flipped left-right
@@ -86,7 +96,7 @@ function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges,
   r.push([3, y0 - 1, 1, 1, 'C'], [1, y0 + 2, 1, 1, 'B']); // one checkpoint after the spike floors, one before the glass section (never back-to-back)
   return { n: name, w: 6, h: H, r, par };
 }
-const PNEED = { dashgap: ['dash', 'فجوات واسعة'], dashchain: ['dash', 'سلسلة فجوات'], patrol: ['dash', 'أعداء'], guard: ['dash', 'حرّاس'], starpair: ['dash', 'أعداء'], cometzone: ['dash', 'مذنّبات'], gauntlet: ['dash', 'أعداء'], gauntlet2: ['dash', 'أعداء'], sawrun2: ['time', 'مناشير'], shieldwalk: ['shield', 'ممر أشواك بسقف'], sawrun: ['time', 'مناشير'], blinkwall: ['blink', 'جدار سميك'], blinkmaze: ['blink', 'جدران متاهة'], blinkpit: ['blink', 'حفرة عريضة'], skirmish: ['dash', 'أعداء'], duelguard: ['dash', 'أعداء'], dashtower: ['dash', 'فجوات واسعة'], sawrun3: ['time', 'مناشير'], shieldwalk2: ['shield', 'ممر أشواك بسقف'], shieldwalk3: ['shield', 'ممر أشواك بسقف'], blinkdouble: ['blink', 'جدران متتالية'] };
+const PNEED = { dashgap: ['dash', 'فجوات واسعة'], dashchain: ['dash', 'سلسلة فجوات'], patrol: ['dash', 'أعداء'], guard: ['dash', 'حرّاس'], starpair: ['dash', 'أعداء'], cometzone: ['dash', 'مذنّبات'], gauntlet: ['dash', 'أعداء'], gauntlet2: ['dash', 'أعداء'], sawrun2: ['time', 'مناشير'], shieldwalk: ['shield', 'ممر أشواك بسقف'], sawrun: ['time', 'مناشير'], blinkwall: ['blink', 'جدار سميك'], blinkmaze: ['blink', 'جدران متاهة'], blinkpit: ['blink', 'حفرة عريضة'], skirmish: ['dash', 'أعداء'], duelguard: ['dash', 'أعداء'], dashtower: ['dash', 'فجوات واسعة'], sawrun3: ['time', 'مناشير'], shieldwalk2: ['shield', 'ممر أشواك بسقف'], shieldwalk3: ['shield', 'ممر أشواك بسقف'], blinkdouble: ['blink', 'جدران متتالية'], counterflow: ['dash', 'تيار عكسي + أعداء'], laserblink: ['blink', 'جدار + ليزر'], skybridge: ['time', 'مناشير فوق حفرة'] };
 // strict: every pattern has ONE designed solution among the 4 core actives. A level's need = union of them (must be <= 3, checked by auditLevels in ui.js). Passives are never required.
 const needOf = seq => { const o = {}; for (const k of seq) { const g = PNEED[k]; if (!g) continue; const l = o[g[0]] = o[g[0]] || []; if (!l.includes(g[1])) l.push(g[1]); } return o; };
 const LEVELS = [
@@ -100,11 +110,11 @@ const LEVELS = [
   tower('برج الساعة', 8, 14, 5, 120),
   runway('عاصفة الزمن', ['gauntlet', 'sawrun', 'cp', 'bounce', 'shieldwalk', 'cp', 'sawrun', 'cometzone', 'starpair', 'cp', 'dashgap', 'sawrun', 'cp', 'gauntlet', 'guard', 'sawrun', 'shieldwalk'], 260),
   { n: 'ساعي الزمن', w: 32, h: 12, par: 100, r: [[1, 10, 30, 1, '#'], [4, 7, 3, 1, '#'], [25, 7, 3, 1, '#'], [11, 6, 3, 1, '#'], [18, 6, 3, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'V'], [16, 3, 1, 1, 'Y']] },
-  runway('ثقب الدودة', ['blinkwall', 'cp', 'blinkpit', 'lift', 'blinkwall', 'starpair', 'cp', 'sawrun', 'blinkmaze', 'cp', 'guard', 'blinkpit', 'gauntlet2', 'cp', 'blinkwall', 'sawrun2', 'cp', 'blinkmaze', 'guard', 'blinkpit', 'cp', 'gauntlet', 'blinkwall', 'sawrun'], 330),
+  runway('ثقب الدودة', ['blinkwall', 'cp', 'laserhall', 'currentrun', 'laserblink', 'skybridge', 'cp', 'counterflow', 'skylift', 'blinkpit', 'lasergauntlet', 'cp', 'rooftop', 'blinkwall', 'laserblink', 'currentrun', 'cp', 'skybridge', 'laserhall', 'counterflow', 'blinkpit', 'cp', 'lasergauntlet', 'rooftop'], 330),
   tower('برج الصدع', 12, 12, 9, 150),
-  runway('صدع الأبعاد', ['blinkmaze', 'sawrun', 'cp', 'blinkpit', 'crumble', 'blinkwall', 'cp', 'cometzone', 'starpair', 'blinkmaze', 'cp', 'lift', 'dashchain', 'blinkpit', 'cp', 'sawrun2', 'blinkwall', 'gauntlet2', 'cp', 'blinkmaze', 'cometzone', 'crumble', 'cp', 'blinkpit', 'sawrun', 'gauntlet', 'cp', 'blinkwall', 'starpair', 'blinkmaze', 'cp', 'sawrun2', 'gauntlet2'], 480),
-  runway('بئر الجاذبية', ['spikes', 'well', 'cp', 'stairs', 'well', 'blinkpit', 'cp', 'bounce', 'well', 'field', 'guard', 'cp', 'well', 'sawrun', 'well', 'cp', 'well', 'starpair', 'gauntlet2', 'cp', 'well', 'blinkwall', 'sawrun2', 'cp', 'well', 'guard', 'well', 'gauntlet', 'well'], 400),
-  runway('مدار الانهيار', ['well', 'crumble', 'cp', 'blinkwall', 'well', 'shieldwalk', 'cp', 'well', 'starpair', 'gauntlet2', 'cp', 'blinkpit', 'well', 'gauntlet', 'cp', 'shieldwalk', 'well', 'blinkmaze', 'cp', 'well', 'dashchain', 'well', 'cp', 'shieldwalk', 'blinkwall', 'well', 'gauntlet2', 'cp', 'blinkpit', 'well', 'starpair', 'cp', 'blinkmaze', 'well', 'shieldwalk', 'gauntlet'], 520),
+  runway('صدع الأبعاد', ['blinkmaze', 'laserhall', 'cp', 'shieldwalk', 'currentrun', 'skybridge', 'cp', 'laserblink', 'rooftop', 'lasergauntlet', 'cp', 'shieldwalk2', 'skylift', 'blinkwall', 'cp', 'sawrun', 'laserblink', 'currentrun', 'cp', 'skybridge', 'blinkmaze', 'lasergauntlet', 'cp', 'laserhall', 'shieldwalk3', 'rooftop', 'cp', 'blinkdouble', 'sawrun2', 'laserblink'], 460),
+  runway('بئر الجاذبية', ['well', 'laserhall', 'cp', 'counterflow', 'well2', 'skylift', 'cp', 'guard', 'well3', 'lasergauntlet', 'cp', 'shieldwalk', 'well', 'currentrun', 'cp', 'sawrun2', 'well2', 'rooftop', 'cp', 'skybridge', 'well3', 'counterflow', 'cp', 'duelguard', 'well', 'laserhall', 'cp', 'shieldwalk2', 'well2', 'lasergauntlet'], 460),
+  runway('مدار الانهيار', ['well3', 'counterflow', 'cp', 'laserblink', 'well', 'rooftop', 'cp', 'shieldwalk', 'well2', 'lasergauntlet', 'cp', 'skylift', 'well3', 'laserhall', 'cp', 'blinkdouble', 'well', 'counterflow', 'cp', 'shieldwalk3', 'well2', 'currentrun', 'cp', 'laserblink', 'well3', 'rooftop', 'cp', 'lasergauntlet', 'well', 'blinkmaze', 'cp', 'counterflow', 'laserhall', 'shieldwalk2', 'well2'], 520),
   { n: 'حارس الثقوب', w: 36, h: 12, par: 120, r: [[1, 10, 34, 1, '#'], [5, 7, 4, 1, '#'], [27, 7, 4, 1, '#'], [12, 6, 4, 1, '#'], [20, 6, 4, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'N'], [18, 3, 1, 1, 'A']] },
 ];
 
@@ -140,7 +150,7 @@ function load(i) {
     if (ch == 'c') crumbs.push({ x, y, s: 0, t: 0 });
     if ('DBKRHZTWVLNO'.includes(ch)) { hints.push({ x, y, k: ch }); if (ch == 'O') wells.push({ x: x + .5, y: y + .5 }); G[y][x] = '.'; }
     if (ch == 'X' || ch == 'Y' || ch == 'A') { boss = { x, y, hx: x + .5, hp: 6, cd: 2, tm: 0, inv: 0, warn: false, k: ch, ai: 1, tp: 2.4 }; G[y][x] = '.'; }
-    if ('emkwq'.includes(ch)) { en.push({ t: ch, x: x + .1, y: y + .2, hx: x + .1, hy: y + .2, dir: -1, st: 0, tm: 0, cd: 1.2, vx: 0, vy: 0, dead: false, dAt: 0, ph: Math.PI }); G[y][x] = '.'; }
+    if ('emkwqj'.includes(ch)) { let hh = 1; if (ch == 'j') while (G[y + hh] && G[y + hh][x] == 'j') { G[y + hh][x] = '.'; hh++; } en.push({ t: ch, x: x + .1, y: y + .2, hx: x + .1, hy: y + .2, dir: -1, st: 0, tm: 0, cd: 1.2, vx: 0, vy: 0, dead: false, dAt: 0, ph: Math.PI, h: hh, o: ((x * .61) % 1) * 3 }); G[y][x] = '.'; }
   }
   dust.length = 0; for (let k = 0; k < W * 1.2; k++) dust.push({ x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0 });
   flash = 0; buildCache(); spawn(); const cm = camTarget(); cam.x = cm.x; cam.y = cm.y; onLevelLoad(i);
@@ -241,7 +251,8 @@ function update(dt) {
   // horizontal
   let rate = p.on ? (ax ? ACC : DEC) : (ax ? AIR : AIR_DRAG);
   if (ax && Math.sign(ax) != Math.sign(p.vx) && p.vx) rate *= 1.8;
-  if (lock <= 0) p.vx = approach(p.vx, ax * VMAX, rate * dt);
+  const ct = G[Math.floor(p.y + .4)] && G[Math.floor(p.y + .4)][Math.floor(p.x + .4)], curV = ct == '>' ? 5.5 : ct == '<' ? -5.5 : 0; // cosmic current pushes sideways
+  if (lock <= 0) p.vx = approach(p.vx, ax * VMAX + curV, rate * dt);
 
   // jump / wall jump
   if (jb > 0) {
@@ -339,7 +350,8 @@ function render() {
   if (tcache && X1 > X0 && Y1 > Y0) ctx.drawImage(tcache, X0 * tcPPT, Y0 * tcPPT, (X1 - X0) * tcPPT, (Y1 - Y0) * tcPPT, X0, Y0, X1 - X0, Y1 - Y0); // walls + spikes are pre-rendered once per level
   for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
     const c = G[y][x]; if (c == '.' || c == '#' || c == '^') continue;
-    if (c == 'U') { ctx.fillStyle = 'rgba(94,231,255,.1)'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = 'rgba(190,245,255,.6)'; const o = (time * 2 + y * .37 + x * .21) % 1; ctx.fillRect(x + .45, y + 1 - o, .1, .25);
+    if (c == '>' || c == '<') { const d = c == '>' ? 1 : -1; ctx.fillStyle = 'rgba(94,231,255,.09)'; ctx.fillRect(x, y, 1, 1); ctx.strokeStyle = 'rgba(190,245,255,.65)'; ctx.lineWidth = .07; const o = ((time * 1.4 * d + x * .37 + y * .21) % 1 + 1) % 1; ctx.beginPath(); ctx.moveTo(x + .3 + o * .4 - d * .1, y + .3); ctx.lineTo(x + .3 + o * .4 + d * .12, y + .5); ctx.lineTo(x + .3 + o * .4 - d * .1, y + .7); ctx.stroke(); }
+    else if (c == 'U') { ctx.fillStyle = 'rgba(94,231,255,.1)'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = 'rgba(190,245,255,.6)'; const o = (time * 2 + y * .37 + x * .21) % 1; ctx.fillRect(x + .45, y + 1 - o, .1, .25);
     } else if (c == 'g') { ctx.fillStyle = '#12082a'; ctx.fillRect(x, y, 1, 1); ctx.strokeStyle = 'rgba(214,120,255,.75)'; ctx.lineWidth = .04; ctx.strokeRect(x + .06, y + .06, .88, .88); const sw = time * 1.5 + x * .7 + y * .5; ctx.beginPath(); ctx.arc(x + .5, y + .5, .22, sw, sw + 4); ctx.stroke(); ctx.fillStyle = 'rgba(214,120,255,.6)'; ctx.fillRect(x + .48 + Math.cos(sw) * .3, y + .48 + Math.sin(sw) * .3, .05, .05);
     } else if (c == 'b') { ctx.fillStyle = '#0e6f86'; ctx.fillRect(x + .1, y + .75, .8, .25); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(x + .05, y + .6 + Math.sin(time * 8) * .03, .9, .15);
     } else if (c == 'c') { const k = crumbs.find(q => q.x == x && q.y == y), sh = k && k.s == 1 ? (Math.random() - .5) * .08 : 0; ctx.fillStyle = '#3b2250'; ctx.fillRect(x + sh, y, 1, 1); ctx.strokeStyle = '#a77bd6'; ctx.lineWidth = .04; ctx.strokeRect(x + .06 + sh, y + .06, .88, .88); ctx.beginPath(); ctx.moveTo(x + .3, y + .1); ctx.lineTo(x + .5, y + .5); ctx.lineTo(x + .35, y + .9); ctx.stroke();
@@ -490,6 +502,7 @@ function updEnemies(dt) {
   for (let i = hz.length - 1; i >= 0; i--) { const h = hz[i]; h.t -= dt; if (h.t < .8 && h.t > 0 && state == 'play' && p.y + p.h > 9.55 && p.x + p.w > h.x && p.x < h.x + h.w) die(); if (h.t <= -.2) hz.splice(i, 1); }
   for (const e of en) {
     if (e.dead) continue; let ex = e.x + .4, ey = e.y + .4;
+    if (e.t == 'j') { e.tm += dt; const c = (e.tm + e.o) % 3; e.on = c > 1.4; e.warn = c > 1 && !e.on; if (e.on && state == 'play' && dashT <= 0 && Math.abs(px - ex) < .52 && py > e.y - .1 && py < e.y + e.h + .1) die(); continue; } // laser: 1.4s off (last .4s flickers), 1.6s on. A dash passes through it
     if (Math.abs(ex - px) < 11 && Math.abs(ey - py) < 8) tip(e.t == 'q' ? 'saw' : 'enemy');
     if (e.t == 'e') { // star: patrols a short range, turns at walls/edges
       const nx = e.x + e.dir * 2.4 * dt, fx = e.dir > 0 ? nx + .85 : nx - .05;
@@ -540,7 +553,9 @@ function drawEnemies() {
     ctx.fillStyle = boss.warn ? '#fff' : '#ff4f6d'; for (const ex of [-.35, .35]) { ctx.beginPath(); ctx.arc(ex, -.1, boss.warn ? .3 : .22, 0, 6.283); ctx.fill(); } ctx.restore();
   }
   for (const e of en) {
-    if (e.dead) continue; if (e.t == 'q') { ctx.strokeStyle = 'rgba(176,124,255,.35)'; ctx.lineWidth = .08; ctx.beginPath(); ctx.moveTo(e.x + .4, e.hy - 5 + .4); ctx.lineTo(e.x + .4, e.hy + .4); ctx.stroke(); } ctx.save(); ctx.translate(e.x + .4, e.y + .4);
+    if (e.dead) continue; if (e.t == 'j') { const bx = e.x + .4, y0 = e.y, y1 = e.y + e.h; ctx.fillStyle = '#7a5cff'; ctx.fillRect(bx - .22, y0 - .12, .44, .2); ctx.fillRect(bx - .22, y1 - .08, .44, .2); ctx.fillStyle = e.on ? '#ff4f6d' : '#b6a0ff'; ctx.fillRect(bx - .1, y0 - .05, .2, .1); ctx.fillRect(bx - .1, y1 - .05, .2, .1);
+      if (e.on) { ctx.fillStyle = 'rgba(255,79,109,.28)'; ctx.fillRect(bx - .24, y0, .48, e.h); ctx.fillStyle = '#ffe0e8'; ctx.fillRect(bx - .07 + Math.sin(time * 60) * .02, y0, .14, e.h); } else if (e.warn && Math.sin(time * 38) > 0) { ctx.fillStyle = 'rgba(255,120,150,.55)'; ctx.fillRect(bx - .03, y0, .06, e.h); } else { ctx.fillStyle = 'rgba(160,140,255,.22)'; ctx.fillRect(bx - .02, y0, .04, e.h); } continue; }
+    if (e.t == 'q') { ctx.strokeStyle = 'rgba(176,124,255,.35)'; ctx.lineWidth = .08; ctx.beginPath(); ctx.moveTo(e.x + .4, e.hy - 5 + .4); ctx.lineTo(e.x + .4, e.hy + .4); ctx.stroke(); } ctx.save(); ctx.translate(e.x + .4, e.y + .4);
     if (e.t == 'e') { ctx.rotate(time * 2); ctx.fillStyle = '#ffd36b'; ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? .22 : .46, a = k * .6283; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.fillStyle = '#7a3b00'; ctx.beginPath(); ctx.arc(0, 0, .12, 0, 6.283); ctx.fill(); }
     else if (e.t == 'k') { ctx.fillStyle = '#2b1a4d'; ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = .05; ctx.beginPath(); ctx.roundRect(-.4, -.4, .8, .8, .15); ctx.fill(); ctx.stroke(); ctx.fillStyle = e.st ? '#fff' : '#ff6b6b'; ctx.beginPath(); ctx.arc(0, -.05, e.st ? .22 : .14, 0, 6.283); ctx.fill(); }
     else if (e.t == 'w' || e.t == 'q') { ctx.rotate(time * 8); ctx.fillStyle = '#d9d2ff'; ctx.beginPath(); for (let k = 0; k < 24; k++) { const r = k % 2 ? .85 : 1.15, a = k * .2618; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.fillStyle = '#6b3fd6'; ctx.beginPath(); ctx.arc(0, 0, .35, 0, 6.283); ctx.fill(); }
