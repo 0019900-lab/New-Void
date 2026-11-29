@@ -17,6 +17,7 @@ function backAction() {
   if (scr == 'settings') { if (setFrom == 'game') resumeGame(); else showMenu(); return true; }
   if (scr == 'map' || scr == 'ach' || scr == 'slots') { showMenu(); return true; }
   if (scr == 'loadout') { setScr('map'); return true; }
+  if (scr == 'reward') { RWD.cont(); return true; }
   if (scr == 'result') { setScr('map'); return true; }
   if (scr == 'ending') { comicDone(); return true; }
   if (scr == 'replay') { toResult(); return true; }
@@ -78,7 +79,7 @@ function drawCosmos(now) {
 function screenVeil() { const k = Math.min(1, (performance.now() - UI.scrT) / 300); if (k < 1) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = `rgba(10,6,24,${(1 - k) * (1 - k)})`; ctx.fillRect(0, 0, CW, CH); } }
 function renderScreen() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.direction = 'rtl'; ctx.globalAlpha = 1; drawCosmos(performance.now() / 1000); UI.items = [];
-  const f = { menu: menuRender, map: mapRender, settings: settingsRender, ach: achRender, slots: slotsRender, result: resultRender, ending: comicRender, loadout: loadoutRender }[scr]; if (f) f();
+  const f = { menu: menuRender, map: mapRender, settings: settingsRender, ach: achRender, slots: slotsRender, result: resultRender, ending: comicRender, loadout: loadoutRender, reward: rewardRender }[scr]; if (f) f();
   screenVeil(); drawToast();
 }
 
@@ -195,8 +196,9 @@ function endLevel() {
   prog[lvl] = { s: Math.max(old.s, st), t: Math.min(old.t, runT) }; maxLv = Math.max(maxLv, Math.min(lvl + 1, LEVELS.length - 1)); save();
   if (lvl == 0) unlock('l1'); if (st == 3) unlock('star3'); if (TOWERS.includes(lvl)) unlock('tower'); if (lvl == LEVELS.length - 1) unlock('end'); delete pd[lvl];
   attempts.push({ n: route.length, s: cur }); res = { st, t: runT, d: lvlDeaths, tot: deaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
-  const next = () => { if (attempts.length > 1) setScr('replay'); else toResult(); };
-  if (lvl == LEVELS.length - 1) { afterEnd = next; comic = { i: COMICS.length - 1, p: 0, t: performance.now(), end: true }; setScr('ending'); } else next();
+  const L0 = lvl, next = () => { if (attempts.length > 1) setScr('replay'); else toResult(); };
+  const fin = () => { if (L0 == LEVELS.length - 1) { afterEnd = next; comic = { i: COMICS.length - 1, p: 0, t: performance.now(), end: true }; setScr('ending'); } else next(); };
+  if (BOSS.includes(L0)) openReward(L0, fin); else fin(); // every boss gives a choice of 1 passive out of 2
 }
 function resultRender() {
   const now = performance.now() / 1000, f = CH * .06;
@@ -255,60 +257,114 @@ function drawBossBar() {
   for (let i = 0; i < 6; i++) { rr(x + i * (sw + gap), y, sw, 9, 4); ctx.fillStyle = i < boss.hp ? '#ff4f6d' : 'rgba(255,255,255,.14)'; ctx.fill(); }
 }
 function drawResume() { const n = Math.ceil(resumeT / .3), k = 1 - ((resumeT / .3) % 1 || 1); ctx.fillStyle = 'rgba(10,6,24,.35)'; ctx.fillRect(0, 0, CW, CH); txt(String(n), CW / 2, CH / 2, CH * .22 * (1 + (1 - k) * .3), '#fff', 'center', true, 'ltr'); }
-// ---------- abilities registry + loadout (pick 3 slots out of everything unlocked; each level lists what it needs) ----------
-const SLOTS = 3;
-const AB = { // add a new ability = add a row here + its effect in game.js (passive ones have no button/key)
-  dash: { n: 'الاندفاعة', i: '⚡', col: '#5ee7ff', u: 2, key: 'dp', d: 'اندفاعة سريعة بتمزّق الأعداء وبترجّع الكرات. مرة واحدة في الهوا وبتتشحن على الأرض أو الحيطة.' },
-  shield: { n: 'الدرع الفقاعي', i: '🛡️', col: '#7fe9ff', u: 4, key: 'sp', d: 'بيمتص ضربة واحدة وبعدها ثانية أمان. مدته 4 ث وراحته 6 ث.' },
-  time: { n: 'تمدد الزمن', i: '⏳', col: '#b79cff', u: 6, key: 'tp', d: 'بيبطّئ الأعداء والفخاخ والمناشير لـ 3 ث وإنت بتتحرك عادي. راحته 8 ث.' },
-  djump: { n: 'القفزة المزدوجة', i: '🪽', col: '#9dffb0', u: 8, key: null, passive: 1, d: 'سلبية (من غير زرار): قفزة تانية في الهوا، وبتتجدد لما تلمس الأرض أو حيطة.' },
-  blink: { n: 'النفق الدودي', i: '✦', col: '#e0a8ff', u: 10, key: 'bp', d: 'انتقال لحد 5 خانات وبيعدّي الجدران الرفيعة. راحته 1.2 ث.' },
+// ================= abilities =================
+// 3 ACTIVE slots (button, core abilities - levels REQUIRE them, computed from their traps) + 2 PASSIVE slots (no button, own cooldowns, chosen from boss rewards - never required).
+// A new ability = one row here + its effect in game.js. Reward pairs per boss are in BOSSREW.
+const SLOTS = 3, PS = 2;
+const AB = {
+  dash: { n: 'الاندفاعة', i: '⚡', col: '#5ee7ff', u: 2, key: 'dp', d: 'اندفاعة بتمزّق الأعداء وترجّع الكرات' },
+  shield: { n: 'الدرع', i: '🛡️', col: '#7fe9ff', u: 4, key: 'sp', d: 'بيمتص ضربة وبعدها ثانية أمان' },
+  time: { n: 'تمدد الزمن', i: '⏳', col: '#b79cff', u: 6, key: 'tp', d: 'بيبطّئ الأعداء والمناشير 3 ثواني' },
+  blink: { n: 'النفق الدودي', i: '✦', col: '#e0a8ff', u: 10, key: 'bp', d: 'انتقال 5 خانات وبيعدّي الجدران' },
+  djump: { n: 'قفزة مزدوجة', i: '🪽', col: '#9dffb0', passive: 1, d: 'قفزة تانية في الهوا، وبتتجدد على الأرض والحيطة' },
+  glide: { n: 'الانزلاق', i: '🪂', col: '#8fd3ff', passive: 1, d: 'امسك القفز وإنت بتنزل عشان تنزل ببطء' },
+  aegis: { n: 'الحارس', i: '🧿', col: '#ffd36b', passive: 1, d: 'بيمتص أول ضربة لوحده، ويرجع كل 20 ثانية' },
+  cling: { n: 'مخالب الحيطة', i: '🧗', col: '#ffb37a', passive: 1, d: 'انزلاق أبطأ على الحيطة ووقت أطول لقفزة الحيطة' },
+  pulse: { n: 'نبضة الطرد', i: '💫', col: '#ff9ad5', passive: 1, d: 'لما عدو أو كرة تقرّب: نبضة تقتله أو ترجّعها (كل 9 ثواني)' },
+  instinct: { n: 'حدس الزمن', i: '🌌', col: '#b7a6ff', passive: 1, d: 'لما الخطر يقرّب الوقت بيبطّأ لحظة (كل 10 ثواني)' },
 };
-const ABK = Object.keys(AB); let EQ = [], LO = [], LD = null;
-const has = k => EQ.includes(k), actList = () => EQ.filter(k => !AB[k].passive), poolFor = i => ABK.filter(k => AB[k].u <= i);
-const reqOf = i => (LEVELS[i].req || []).map(g => g.filter(k => AB[k].u <= i)).filter(g => g.length), missOf = (i, eq) => reqOf(i).filter(g => !g.some(k => eq.includes(k)));
-function eqFor(i) { const pool = poolFor(i); if (pool.length <= SLOTS) return pool; const e = LO.filter((k, j) => pool.includes(k) && LO.indexOf(k) == j).slice(0, SLOTS); for (const k of pool) if (e.length < SLOTS && !e.includes(k)) e.push(k); return e; }
-function autoEq(i) { const pool = poolFor(i), n = Math.min(SLOTS, pool.length), G = reqOf(i), R = LEVELS[i].rec || []; let best = null, bs = -1; const go = (st, cur) => { if (cur.length == n) { const sc = G.filter(g => g.some(k => cur.includes(k))).length * 100 + cur.filter(k => LO.includes(k)).length * 5 + cur.filter(k => R.includes(k)).length * 2; if (sc > bs) { bs = sc; best = cur.slice(); } return; } for (let j = st; j < pool.length; j++) { cur.push(pool[j]); go(j + 1, cur); cur.pop(); } }; go(0, []); return (best || []).sort((x, y) => (LO.indexOf(x) + 99 * !LO.includes(x)) - (LO.indexOf(y) + 99 * !LO.includes(y))); } // best set of 3: satisfies the most requirement groups, then keeps your choices
-function enterLevel(i) { if (poolFor(i).length <= SLOTS) load(i); else { LO = eqFor(i); LD = { i, sel: LO.length - 1, warn: 0, info: LO[0] || null }; started = false; setScr('loadout'); } }
-function loadoutRender() {
-  const i = LD.i, L = LEVELS[i], pool = poolFor(i), need = reqOf(i), bad = missOf(i, LO), f = Math.max(13, CH * .04);
-  txt('جهّز قدراتك', CW / 2, CH * .06, Math.max(18, CH * .055)); txt('\u200F' + (i + 1) + ' — ' + L.n + (BOSS.includes(i) ? '  👑' : ''), CW / 2, CH * .12, f * .95, PAL.dim, 'center', false);
-  const ry = CH * .16, rh = CH * .15; panel(CW * .05, ry, CW * .9, rh, 12, .6);
-  if (!need.length) txt('المرحلة دي مش بتحتاج قدرة بعينها — جهّز اللي تحبه', CW / 2, ry + rh * .45, f * .85, PAL.dim, 'center', false);
-  else { const n = need.length, g = 8, cw = (CW * .9 - 16 - g * (n - 1)) / n; need.forEach((grp, j) => { const ok = grp.some(k => LO.includes(k)), x = CW * .05 + 8 + (n - 1 - j) * (cw + g); rr(x, ry + rh * .1, cw, rh * .55, 10); ctx.fillStyle = ok ? 'rgba(40,160,110,.28)' : 'rgba(200,50,90,.32)'; ctx.fill(); ctx.strokeStyle = ok ? '#5dffb0' : PAL.pink; ctx.lineWidth = 1.5; ctx.stroke(); fitTxt((ok ? '✓ ' : '✗ ') + (grp.length > 2 ? grp.map(k => AB[k].i).join(' ') + ' (أي واحدة)' : grp.map(k => AB[k].i + ' ' + AB[k].n).join('  أو  ')), x + cw / 2, ry + rh * .375, cw - 12, f * .85, '#fff'); }); }
-  if (need.length || L.rec) txt(L.rec ? 'بننصحك كمان بـ: ' + L.rec.filter(k => AB[k].u <= i).map(k => AB[k].i + ' ' + AB[k].n).join('  •  ') : 'المطلوب: واحدة من كل مجموعة', CW / 2, ry + rh * .84, f * .72, '#cdbfff', 'center', false);
-  const sy = CH * .34, sh = CH * .21, sw = Math.min(CW * .26, 220), gp = CW * .025, sx0 = CW / 2 - (sw * 3 + gp * 2) / 2;
-  for (let s = 0; s < SLOTS; s++) {
-    const k = LO[s], x = sx0 + (SLOTS - 1 - s) * (sw + gp), on = LD.sel == s; uiBtn(x, sy, sw, sh, '', () => { LD.sel = s; if (LO[s]) LD.info = LO[s]; });
-    rr(x, sy, sw, sh, 16); ctx.fillStyle = k ? 'rgba(20,10,50,.55)' : 'rgba(0,0,0,.25)'; ctx.fill(); if (on) { ctx.strokeStyle = PAL.gold; ctx.lineWidth = 3; ctx.stroke(); }
-    txt(String(s + 1), x + sw - 18, sy + 16, f * .8, PAL.dim, 'center', true, 'ltr');
-    if (k) { txt(AB[k].i, x + sw / 2, sy + sh * .4, sh * .38, '#fff', 'center', false, 'ltr'); fitTxt(AB[k].n + (AB[k].passive ? ' (سلبية)' : ''), x + sw / 2, sy + sh * .8, sw - 14, f * .85, AB[k].col); } else txt('＋ خانة فاضية', x + sw / 2, sy + sh / 2, f * .85, PAL.dim, 'center', false);
-  }
-  const py = CH * .585, ph = CH * .16, pw = Math.min(CW * .17, 150), pg = 10, px0 = CW / 2 - (pw * pool.length + pg * (pool.length - 1)) / 2;
-  pool.forEach((k, j) => {
-    const x = px0 + (pool.length - 1 - j) * (pw + pg), eq = LO.includes(k);
-    uiBtn(x, py, pw, ph, '', () => { LD.info = k; LD.warn = 0; if (eq) { LO.splice(LO.indexOf(k), 1); LD.sel = Math.min(LD.sel, LO.length); } else if (LO.length < SLOTS) { LO.push(k); LD.sel = LO.length - 1; } else { LO[LD.sel >= 0 && LD.sel < SLOTS ? LD.sel : SLOTS - 1] = k; } sfx('bounce'); });
-    rr(x, py, pw, ph, 14); ctx.strokeStyle = AB[k].col; ctx.lineWidth = eq ? 3 : 1.2; ctx.globalAlpha = eq ? 1 : .55; ctx.stroke(); ctx.globalAlpha = 1;
-    txt(AB[k].i, x + pw / 2, py + ph * .34, ph * .34, '#fff', 'center', false, 'ltr'); fitTxt(AB[k].n, x + pw / 2, py + ph * .68, pw - 10, f * .72, '#fff'); txt(eq ? '✓ مجهّزة' : AB[k].passive ? 'سلبية' : '', x + pw / 2, py + ph * .9, f * .6, PAL.cy, 'center', true);
-  });
-  if (LD.warn && bad.length) fitTxt('⚠️ ناقصك: ' + bad.map(g => g.map(k => AB[k].n).join(' أو ')).join(' + ') + ' — المرحلة دي صعبة أوي من غيرها', CW / 2, CH * .8, CW * .9, f * .85, PAL.pink);
-  else if (LD.info) fitTxt(AB[LD.info].n + ' — ' + AB[LD.info].d, CW / 2, CH * .8, CW * .92, f * .8, '#e9ddff', 'center', false);
-  const bw = Math.min(CW * .27, 250), by = CH * .865, bh = CH * .11;
-  uiBtn(CW / 2 - bw / 2, by, bw, bh, bad.length ? (LD.warn ? 'ابدأ برضو ▶' : 'ابدأ ▶') : 'ابدأ ▶', () => { if (bad.length && !LD.warn) { LD.warn = 1; sfx('die'); vib(30); return; } save(); load(i); }, bad.length ? (LD.warn ? { danger: 1 } : {}) : { primary: 1 });
-  uiBtn(CW / 2 + bw * .6, by, bw, bh, '✨ ظبّط تلقائي', () => { LO = autoEq(i); LD.sel = LO.length - 1; LD.warn = 0; sfx('cp'); }); uiBtn(CW / 2 - bw * 1.6, by, bw, bh, 'رجوع', () => setScr('map'));
+const BOSSREW = { 5: ['djump', 'glide'], 9: ['aegis', 'cling'], 15: ['pulse', 'instinct'] };
+const ABK = Object.keys(AB); let EQ = [], LO = [], LP = [], RW = {}, LD = null, RWD = null;
+const has = k => EQ.includes(k), actList = () => EQ.filter(k => !AB[k].passive);
+const poolA = i => ABK.filter(k => !AB[k].passive && AB[k].u <= i), poolP = i => BOSS.filter(b => b < i && RW[b]).map(b => RW[b]);
+const reqOf = i => Object.keys(LEVELS[i].need || {}).filter(k => AB[k].u <= i), missOf = (i, eq) => reqOf(i).filter(k => !eq.includes(k));
+const fillTo = (pref, pool, n) => { const e = pref.filter((k, j) => pool.includes(k) && pref.indexOf(k) == j).slice(0, n); for (const k of pool) if (e.length < n && !e.includes(k)) e.push(k); return e; };
+function eqFor(i) { const a = poolA(i), p = poolP(i); return (a.length <= SLOTS ? a : fillTo(LO, a, SLOTS)).concat(p.length <= PS ? p : fillTo(LP, p, PS)); }
+function recP(i) { return TOWERS.includes(i) ? ['cling', 'djump', 'glide'] : LEVELS[i].r.some(r => r[4] == 'O') ? ['glide', 'aegis', 'instinct'] : BOSS.includes(i) ? ['aegis', 'pulse', 'instinct'] : ['aegis', 'djump', 'instinct', 'pulse', 'glide', 'cling']; }
+function autoEq(i) { // best 3 actives: all requirements first, then what you already had; passives by usefulness for this level
+  const pool = poolA(i), n = Math.min(SLOTS, pool.length), need = reqOf(i), R = ['shield', 'time', 'dash', 'blink']; let best = [], bs = -1;
+  const go = (st, cur) => { if (cur.length == n) { const sc = need.filter(k => cur.includes(k)).length * 100 + cur.filter(k => LO.includes(k)).length * 5 + cur.filter(k => R.includes(k)).length; if (sc > bs) { bs = sc; best = cur.slice(); } return; } for (let j = st; j < pool.length; j++) { cur.push(pool[j]); go(j + 1, cur); cur.pop(); } }; go(0, []);
+  const pp = poolP(i), rp2 = recP(i), p = pp.slice().sort((x, y) => (rp2.indexOf(x) + 9 * (rp2.indexOf(x) < 0)) - (rp2.indexOf(y) + 9 * (rp2.indexOf(y) < 0))).slice(0, PS);
+  return { a: best.sort((x, y) => (LO.indexOf(x) + 99 * !LO.includes(x)) - (LO.indexOf(y) + 99 * !LO.includes(y))), p };
 }
-
-const btnFlash = [0, 0, 0, 0];
+function auditLevels() { LEVELS.forEach((L, i) => { const k = Object.keys(L.need || {}); if (k.length > SLOTS) console.warn('LEVEL', i, 'needs', k.length, 'actives:', k); k.forEach(a => { if (AB[a].u > i) console.warn('LEVEL', i, 'needs locked ability', a); }); }); } // dev check: every level must be solvable with the 3 core slots
+function pendingReward(i) { return BOSS.find(b => b < i && prog[b] && !RW[b]); }
+function enterLevel(i) {
+  const b = pendingReward(i); if (b !== undefined) { openReward(b, () => enterLevel(i)); return; }
+  if (poolA(i).length <= SLOTS && poolP(i).length <= PS) { load(i); return; }
+  LO = fillTo(LO, poolA(i), SLOTS); LP = fillTo(LP, poolP(i), PS); LD = { i, info: reqOf(i)[0] || LO[0], warn: 0, was: -1 }; started = false; setScr('loadout');
+}
+// ---------- shared juice ----------
+const PP = {}, SK = []; let skT = 0;
+function sparks(x, y, col, n = 14) { for (let j = 0; j < n; j++) { const a = Math.random() * 6.283, s = 50 + Math.random() * 150; SK.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .55 + Math.random() * .35, c: col }); } }
+function drawSparks() { const now = performance.now() / 1000, dt = Math.min(.05, now - (skT || now)); skT = now; for (let j = SK.length - 1; j >= 0; j--) { const s = SK[j]; s.l -= dt; if (s.l <= 0) { SK.splice(j, 1); continue; } s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 160 * dt; ctx.globalAlpha = Math.min(1, s.l * 2.5); ctx.fillStyle = s.c; ctx.fillRect(s.x - 2, s.y - 2, 4, 4); } ctx.globalAlpha = 1; }
+function hot(x, y, w, h, key, fn) { UI.items.push({ x, y, w, h, key, fn }); return !!(UI.down && UI.down.key == key); }
+function abCard(x, y, w, h, k, order, mark, idx, age, key, fn) {
+  const a = AB[k], eq = order >= 0, dn = hot(x, y, w, h, key, fn), pop = PP[k] = Math.max(0, (PP[k] || 0) - .045), sl = 1 - Math.min(1, Math.max(0, (age - idx * .07) / .3)), t = performance.now() / 1000;
+  ctx.save(); ctx.translate(x + w / 2, y + h / 2 + sl * 24); ctx.scale((1 + pop * .1) * (dn ? .95 : 1), (1 + pop * .1) * (dn ? .95 : 1)); ctx.globalAlpha = 1 - sl;
+  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, eq ? 'rgba(78,46,170,.95)' : 'rgba(30,18,70,.78)'); g.addColorStop(1, eq ? 'rgba(40,20,104,.97)' : 'rgba(18,10,46,.82)');
+  if (eq && !lowfx) { rr(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 17); ctx.strokeStyle = a.col; ctx.globalAlpha = (.18 + .12 * Math.sin(t * 3)) * (1 - sl); ctx.lineWidth = 6; ctx.stroke(); ctx.globalAlpha = 1 - sl; }
+  rr(-w / 2, -h / 2, w, h, 14); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = eq ? 3 : 1.4; ctx.strokeStyle = eq ? a.col : 'rgba(150,130,210,.4)'; ctx.stroke();
+  if (pop > .02) { ctx.beginPath(); ctx.arc(0, 0, (1 - pop) * w * .75, 0, 6.283); ctx.strokeStyle = a.col; ctx.globalAlpha = pop; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1 - sl; }
+  txt(a.i, 0, -h * .12, h * .38, '#fff', 'center', false, 'ltr'); fitTxt(a.n, 0, h * .3, w - 10, Math.max(11, h * .15), eq ? a.col : '#cdbfff', 'center');
+  if (eq) { ctx.beginPath(); ctx.arc(w / 2 - 13, -h / 2 + 13, 11, 0, 6.283); ctx.fillStyle = a.col; ctx.fill(); txt(String(order + 1), w / 2 - 13, -h / 2 + 14, 13, '#1a0b33', 'center', true, 'ltr'); }
+  if (mark) { ctx.beginPath(); ctx.arc(-w / 2 + 13, -h / 2 + 13, 11, 0, 6.283); ctx.fillStyle = mark == 'ok' ? '#2fbf86' : PAL.pink; ctx.fill(); txt(mark == 'ok' ? '✓' : '!', -w / 2 + 13, -h / 2 + 14, 14, '#fff', 'center', true, 'ltr'); }
+  ctx.restore();
+}
+function toggleAb(k, cx, cy) {
+  const pas = !!AB[k].passive, arr = pas ? LP : LO, max = pas ? PS : SLOTS; LD.info = k; LD.warn = 0; vib(10);
+  if (arr.includes(k)) { arr.splice(arr.indexOf(k), 1); sfx('bounce'); } else { if (arr.length >= max) arr.shift(); arr.push(k); PP[k] = 1; sparks(cx, cy, AB[k].col); sfx('cp'); }
+}
+// ---------- loadout screen: requirements (computed from the level) -> 3 button abilities + 2 passives ----------
+function loadoutRender() {
+  const i = LD.i, L = LEVELS[i], need = reqOf(i), bad = missOf(i, LO), ok = !bad.length, f = Math.max(12, CH * .036), age = (performance.now() - UI.scrT) / 1000, pa = poolA(i), pp = poolP(i);
+  txt('جهّز قدراتك', CW / 2, CH * .055, Math.max(18, CH * .055)); txt('\u200F' + (i + 1) + ' — ' + L.n + (BOSS.includes(i) ? '  👑' : ''), CW / 2, CH * .108, f * .95, PAL.dim, 'center', false);
+  // what the level needs (strict, computed from its traps)
+  const ry = CH * .15, rh = CH * .17; panel(CW * .04, ry, CW * .92, rh, 12, .55);
+  if (!need.length) txt('المرحلة دي مش بتحتاج قدرة بعينها — جهّز اللي يعجبك', CW / 2, ry + rh / 2, f * .9, PAL.dim, 'center', false);
+  else { txt('المرحلة دي محتاجة', CW * .95, ry + rh * .17, f * .75, PAL.dim, 'right', false); const n = need.length, cw = Math.min(CW * .29, 250), g = 10, x0 = CW / 2 - (cw * n + g * (n - 1)) / 2;
+    need.forEach((k, j) => { const x = x0 + (n - 1 - j) * (cw + g), y = ry + rh * .3, h = rh * .62, good = LO.includes(k); rr(x, y, cw, h, 10); ctx.fillStyle = good ? 'rgba(40,160,110,.25)' : 'rgba(200,50,90,.28)'; ctx.fill(); ctx.strokeStyle = good ? '#5dffb0' : PAL.pink; ctx.lineWidth = 1.6; ctx.stroke();
+      txt(AB[k].i, x + cw - 24, y + h / 2, h * .5, '#fff', 'center', false, 'ltr'); fitTxt(AB[k].n, x + cw - 48, y + h * .36, cw - 100, f * .9, '#fff', 'right'); fitTxt(LEVELS[i].need[k].slice(0, 2).join(' • '), x + cw - 48, y + h * .72, cw - 100, f * .7, '#cdbfff', 'right', false); txt(good ? '✓' : '✗', x + 20, y + h / 2, f * 1.3, good ? '#5dffb0' : PAL.pink, 'center', true, 'ltr'); }); }
+  // main: button abilities (right) + passives (left)
+  const x0 = CW * .04, U = CW * .92, wp = U * .36, gp = U * .02, wa = U - wp - gp, py = CH * .35, ph = CH * .41, xa = x0 + wp + gp, xp = x0;
+  [[xa, wa, 'قدرات الزرار', LO, SLOTS, pa], [xp, wp, 'قدرات سلبية', LP, PS, pp]].forEach(([x, w, title, arr, max, pool], pi) => {
+    panel(x, py, w, ph, 14, .5); txt(title, x + w - 14, py + ph * .09, f * .95, PAL.fg, 'right'); for (let d = 0; d < max; d++) { ctx.beginPath(); ctx.arc(x + 18 + d * 18, py + ph * .09, 6, 0, 6.283); ctx.fillStyle = d < arr.length ? PAL.cy : 'rgba(255,255,255,.18)'; ctx.fill(); }
+    if (!pool.length) { txt('🔒 بتتفتح بعد أول زعيم', x + w / 2, py + ph * .55, f * .9, PAL.dim, 'center', false); return; }
+    const n = pool.length, pad = 12, ch = ph * .72, cw = Math.min((w - pad * 2 - 10 * (n - 1)) / n, ch * .95), tot = cw * n + 10 * (n - 1), sx = x + w / 2 - tot / 2;
+    pool.forEach((k, j) => { const cx = sx + (n - 1 - j) * (cw + 10), cy = py + ph * .17; abCard(cx, cy, cw, ch, k, arr.indexOf(k), need.includes(k) ? (arr.includes(k) ? 'ok' : 'miss') : '', j + pi * 3, age, 'c' + k, () => toggleAb(k, cx + cw / 2, cy + ch / 2)); });
+  });
+  if (ok && LD.was != 1) { LD.was = 1; if (age > .5) { sparks(CW / 2, CH * .87, '#5dffb0', 18); sfx('win'); } } if (!ok) LD.was = 0;
+  if (LD.warn && !ok) fitTxt('⚠️ ناقصك: ' + bad.map(k => AB[k].n).join(' + ') + ' — المرحلة دي مش هتتعدّي من غيرها', CW / 2, CH * .805, CW * .92, f * .9, PAL.pink);
+  else if (LD.info) fitTxt(AB[LD.info].n + ' — ' + AB[LD.info].d, CW / 2, CH * .805, CW * .92, f * .85, '#e9ddff', 'center', false);
+  const bw = Math.min(CW * .27, 250), by = CH * .865, bh = CH * .11;
+  uiBtn(CW / 2 - bw / 2, by, bw, bh, ok ? 'ابدأ ▶' : LD.warn ? 'ابدأ برضو ▶' : 'ابدأ ▶', () => { if (!ok && !LD.warn) { LD.warn = 1; sfx('die'); vib(30); return; } save(); load(i); }, ok ? { primary: 1 } : LD.warn ? { danger: 1 } : {});
+  uiBtn(CW / 2 + bw * .6, by, bw, bh, '✨ اقتراحنا', () => { const r = autoEq(i); LO = r.a; LP = r.p; LD.warn = 0; LD.info = LO[0]; LO.concat(LP).forEach(k => { PP[k] = 1; }); sparks(CW / 2, CH * .55, PAL.gold, 20); sfx('cp'); }); uiBtn(CW / 2 - bw * 1.6, by, bw, bh, 'رجوع', () => setScr('map'));
+  drawSparks();
+}
+// ---------- boss reward: pick 1 of 2 passives (can be re-picked by beating the boss again) ----------
+function openReward(b, cont) { RWD = { b, pick: RW[b] || null, cont: () => { RWD = null; cont(); } }; started = false; setScr('reward'); }
+function rewardRender() {
+  const b = RWD.b, f = Math.max(12, CH * .036), age = (performance.now() - UI.scrT) / 1000; txt('🏆 مكافأة الزعيم', CW / 2, CH * .09, Math.max(20, CH * .065), PAL.gold); txt('اختار قدرة سلبية واحدة. تقدر تبدّلها بعدين لو أعدت الزعيم', CW / 2, CH * .17, f * .9, PAL.dim, 'center', false);
+  const cw = Math.min(CW * .36, 320), ch = CH * .5, gp = CW * .04, sx = CW / 2 - (cw * 2 + gp) / 2;
+  BOSSREW[b].forEach((k, j) => {
+    const a = AB[k], x = sx + (1 - j) * (cw + gp), y = CH * .24, on = RWD.pick == k, e = Math.min(1, Math.max(0, (age - j * .12) / .3)), dn = hot(x, y, cw, ch, 'r' + k, () => { RWD.pick = k; PP[k] = 1; sparks(x + cw / 2, y + ch / 2, a.col, 18); sfx('cp'); vib(12); });
+    ctx.save(); ctx.translate(x + cw / 2, y + ch / 2 + (1 - e) * 30); ctx.scale(dn ? .97 : 1, dn ? .97 : 1); ctx.globalAlpha = e; rr(-cw / 2, -ch / 2, cw, ch, 18); ctx.fillStyle = on ? 'rgba(70,40,150,.95)' : 'rgba(26,14,62,.82)'; ctx.fill(); ctx.lineWidth = on ? 4 : 1.6; ctx.strokeStyle = on ? a.col : 'rgba(150,130,210,.45)'; ctx.stroke();
+    txt(a.i, 0, -ch * .24, ch * .3, '#fff', 'center', false, 'ltr'); txt(a.n, 0, ch * .02, Math.max(18, ch * .1), on ? a.col : PAL.fg); wrap(a.d, cw * .85).forEach((l, q) => txt(l, 0, ch * .17 + q * f * 1.3, f * .85, '#cdbfff', 'center', false)); txt('سلبية • من غير زرار', 0, ch * .4, f * .75, PAL.cy, 'center', true);
+    if (on) txt('✓', cw / 2 - 20, -ch / 2 + 22, 22, a.col, 'center', true, 'ltr'); ctx.restore();
+  });
+  const bw = Math.min(CW * .3, 270); ctx.font = 'bold 16px system-ui';
+  if (RWD.pick) uiBtn(CW / 2 - bw / 2, CH * .84, bw, CH * .12, 'خدها ▶', () => { RW[b] = RWD.pick; LP = LP.filter(k => !BOSSREW[b].includes(k)); if (LP.length < PS) LP.push(RWD.pick); save(); sfx('win'); RWD.cont(); }, { primary: 1 }); else txt('اضغط على القدرة اللي عايزها', CW / 2, CH * .9, f, PAL.dim, 'center', false);
+  drawSparks();
+}
+// ---------- in-game buttons (only equipped actives) + passive chips ----------
+const btnFlash = [0, 0, 0, 0, 0];
 function BP(k) { const s = [.85, 1, 1.18][opts.bs == null ? 1 : opts.bs], r = T * .8 * s, pitch = r * 2 + T * .3; return { x: CW - Math.max(10, CW * .018) - r - T * .15, y: CH - T * .45 - r - k * pitch, r }; }
 function btnHit(x, y) { let best = -1, bd = 1e9; actList().forEach((_, k) => { const b = BP(k), d = Math.hypot(x - b.x, y - b.y); if (d < b.r * 1.3 && d < bd) { bd = d; best = k; } }); return best; }
+function ring(b, r, fr, col, on, ic, size) { ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 6.283); ctx.fillStyle = 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,160,255,.22)'; ctx.stroke(); ctx.lineWidth = 3.2; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(b.x, b.y, r, -Math.PI / 2, -Math.PI / 2 + 6.2832 * Math.max(.001, Math.min(1, fr))); ctx.stroke(); ctx.globalAlpha = on ? 1 : .42; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${size}px system-ui`; ctx.fillText(ic, b.x, b.y + 1); ctx.direction = 'rtl'; ctx.globalAlpha = 1; }
 function drawBtns() {
-  const st = { dash: [canDash ? Math.max(0, Math.min(1, 1 - dashCD / .35)) : 0, dashT > 0, canDash && dashCD <= 0], shield: [shieldT > 0 ? shieldT / 4 : shieldCD > 0 ? 1 - shieldCD / 6 : 1, shieldT > 0, shieldCD <= 0 && shieldT <= 0], time: [timeT > 0 ? timeT / 3 : timeCD > 0 ? 1 - timeCD / 8 : 1, timeT > 0, timeCD <= 0 && timeT <= 0], blink: [blinkCD > 0 ? 1 - blinkCD / 1.2 : 1, false, blinkCD <= 0] }, A = actList();
-  A.forEach((id, k) => {
-    const [fr, act, rdy] = st[id], b = BP(k), f = btnFlash[k] = Math.max(0, btnFlash[k] - .08), col = AB[id].col;
-    ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (1 + f * .12), 0, 6.283); ctx.fillStyle = f > 0 ? 'rgba(150,120,255,.55)' : 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,160,255,.22)'; ctx.stroke();
-    ctx.lineWidth = 3.2 + f * 2; ctx.strokeStyle = act ? '#fff' : col; ctx.globalAlpha = rdy || act ? 1 : .8; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + 6.2832 * Math.max(.001, Math.min(1, fr))); ctx.stroke();
-    ctx.globalAlpha = rdy || act ? 1 : .42; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${b.r * .95}px system-ui`; ctx.fillText(AB[id].i, b.x, b.y + 1); ctx.direction = 'rtl';
-  });
-  if (has('djump')) { const b = BP(A.length), r = b.r * .6; ctx.globalAlpha = dj ? .35 : 1; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 6.283); ctx.fillStyle = 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = AB.djump.col; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${r * 1.05}px system-ui`; ctx.fillText(AB.djump.i, b.x, b.y + 1); ctx.direction = 'rtl'; }
-  ctx.globalAlpha = 1;
+  const st = { dash: [canDash ? Math.max(0, Math.min(1, 1 - dashCD / .35)) : 0, dashT > 0, canDash && dashCD <= 0], shield: [shieldT > 0 ? shieldT / 4 : shieldCD > 0 ? 1 - shieldCD / 6 : 1, shieldT > 0, shieldCD <= 0 && shieldT <= 0], time: [timeT > 0 ? timeT / 3 : timeCD > 0 ? 1 - timeCD / 8 : 1, timeT > 0, timeCD <= 0 && timeT <= 0], blink: [blinkCD > 0 ? 1 - blinkCD / 1.2 : 1, false, blinkCD <= 0] };
+  actList().forEach((id, k) => { const [fr, act, rdy] = st[id], b = BP(k), f = btnFlash[k] = Math.max(0, btnFlash[k] - .08); if (f > 0) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (1 + f * .12), 0, 6.283); ctx.fillStyle = 'rgba(150,120,255,.55)'; ctx.fill(); } ring(b, b.r, fr, act ? '#fff' : AB[id].col, rdy || act, AB[id].i, b.r * .95); });
+  const m = Math.max(10, CW * .016), pr = Math.max(32, T * 1.05) * .52, rc = pr * .85, pst = { djump: [dj ? 0 : 1, !dj], glide: [1, 1], cling: [1, 1], aegis: [gCD > 0 ? 1 - gCD / 20 : 1, gCD <= 0], pulse: [pCD > 0 ? 1 - pCD / 9 : 1, pCD <= 0], instinct: [iCD > 0 ? 1 - iCD / 10 : 1, iCD <= 0 && slowT <= 0] };
+  EQ.filter(k => AB[k].passive).forEach((id, q) => { const b = { x: CW - m - pr, y: m + pr * 2 + 12 + rc + q * (rc * 2 + 8) }, [fr, on] = pst[id]; ring(b, rc, fr, AB[id].col, on, AB[id].i, rc * 1); });
 }
+

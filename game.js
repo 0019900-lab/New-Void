@@ -45,7 +45,7 @@ const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 1
 function runway(n, seq, par) {
   let x = 6; const r = [[2, 9, 1, 1, 'S']];
   let lc = 0; seq.forEach((k, i) => { if (k == 'cp' && (x - lc < 38 || seq.slice(i + 1).reduce((a, q) => a + PW[q], 0) < 26)) return; if (k == 'cp') lc = x; r.push(...PAT[k](x)); x += PW[k]; });
-  r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par, req: needOf(seq) };
+  r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par, need: needOf(seq) };
 }
 function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges, n3 (odd) glass+bounce stages
   const H = 3 * (n1 + n2) + 5 * n3 + 5, L = i => H - 5 - 3 * i, r = [[2, H - 2, 2, 1, '^'], [1, H - 2, 1, 1, 'S']];
@@ -58,8 +58,9 @@ function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges,
   r.push([3, y0 - 1, 1, 1, 'C'], [1, y0 + 2, 1, 1, 'B']); // one checkpoint after the spike floors, one before the glass section (never back-to-back)
   return { n: name, w: 6, h: H, r, par };
 }
-const PNEED = { dashgap: ['dash', 'djump'], dashchain: ['dash', 'djump'], shieldwalk: ['shield'], blinkwall: ['blink'], blinkmaze: ['blink'], blinkpit: ['blink'], sawrun: ['time', 'shield', 'blink'] }; // pattern -> abilities of which ONE is needed (loadout screen warns if none is equipped)
-const needOf = seq => { const o = [], seen = new Set(); for (const k of seq) { const g = PNEED[k]; if (g && !seen.has(g.join())) { seen.add(g.join()); o.push(g); } } return o; };
+const PNEED = { dashgap: ['dash', 'فجوات واسعة'], dashchain: ['dash', 'سلسلة فجوات'], patrol: ['dash', 'أعداء'], guard: ['dash', 'حرّاس'], starpair: ['dash', 'أعداء'], cometzone: ['dash', 'مذنّبات'], gauntlet: ['dash', 'أعداء'], shieldwalk: ['shield', 'ممر أشواك بسقف'], sawrun: ['time', 'مناشير'], blinkwall: ['blink', 'جدار سميك'], blinkmaze: ['blink', 'جدران متاهة'], blinkpit: ['blink', 'حفرة عريضة'] };
+// strict: every pattern has ONE designed solution among the 4 core actives. A level's need = union of them (must be <= 3, checked by auditLevels in ui.js). Passives are never required.
+const needOf = seq => { const o = {}; for (const k of seq) { const g = PNEED[k]; if (!g) continue; const l = o[g[0]] = o[g[0]] || []; if (!l.includes(g[1])) l.push(g[1]); } return o; };
 const LEVELS = [
   runway('أول خطوة', ['spikes', 'pit', 'cp', 'stairs', 'spikes', 'cp', 'bounce', 'wall', 'cp', 'field', 'pit'], 45),
   tower('التسلّق', 10, 10, 7, 100),
@@ -73,30 +74,30 @@ const LEVELS = [
   { n: 'ساعي الزمن', w: 32, h: 12, par: 100, r: [[1, 10, 30, 1, '#'], [4, 7, 3, 1, '#'], [25, 7, 3, 1, '#'], [11, 6, 3, 1, '#'], [18, 6, 3, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'V'], [16, 3, 1, 1, 'Y']] },
   runway('ثقب الدودة', ['blinkwall', 'cp', 'blinkpit', 'lift', 'cp', 'blinkwall', 'sawrun', 'cp', 'blinkmaze', 'guard', 'cp', 'blinkpit', 'gauntlet', 'blinkwall'], 230),
   tower('برج الصدع', 12, 12, 9, 150),
-  runway('صدع الأبعاد', ['blinkmaze', 'sawrun', 'cp', 'blinkpit', 'shieldwalk', 'cp', 'blinkwall', 'cometzone', 'starpair', 'cp', 'blinkmaze', 'lift', 'dashchain', 'cp', 'blinkpit', 'sawrun', 'blinkwall', 'gauntlet'], 300),
+  runway('صدع الأبعاد', ['blinkmaze', 'sawrun', 'cp', 'blinkpit', 'crumble', 'cp', 'blinkwall', 'cometzone', 'starpair', 'cp', 'blinkmaze', 'lift', 'dashchain', 'cp', 'blinkpit', 'sawrun', 'blinkwall', 'gauntlet'], 300),
   runway('بئر الجاذبية', ['spikes', 'well', 'cp', 'stairs', 'well', 'cp', 'bounce', 'well', 'field', 'cp', 'well', 'guard', 'cp', 'well', 'sawrun', 'cp', 'well', 'starpair', 'well'], 250),
-  runway('مدار الانهيار', ['well', 'sawrun', 'cp', 'blinkwall', 'well', 'cp', 'shieldwalk', 'well', 'starpair', 'cp', 'blinkpit', 'well', 'gauntlet', 'cp', 'sawrun', 'well', 'blinkmaze', 'cp', 'well', 'dashchain', 'well', 'gauntlet'], 330),
+  runway('مدار الانهيار', ['well', 'crumble', 'cp', 'blinkwall', 'well', 'cp', 'shieldwalk', 'well', 'starpair', 'cp', 'blinkpit', 'well', 'gauntlet', 'cp', 'shieldwalk', 'well', 'blinkmaze', 'cp', 'well', 'dashchain', 'well', 'gauntlet'], 330),
   { n: 'حارس الثقوب', w: 36, h: 12, par: 120, r: [[1, 10, 34, 1, '#'], [5, 7, 4, 1, '#'], [27, 7, 4, 1, '#'], [12, 6, 4, 1, '#'], [20, 6, 4, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'N'], [18, 3, 1, 1, 'A']] },
 ];
 
-LEVELS[5].req = [['dash']]; LEVELS[9].req = [['dash']]; LEVELS[9].rec = ['time']; LEVELS[15].req = [['dash']]; LEVELS[15].rec = ['blink', 'shield'];
+LEVELS[5].need = { dash: ['الزعيم'] }; LEVELS[9].need = { dash: ['الزعيم'] }; LEVELS[15].need = { dash: ['الزعيم'] };
 const UNLOCK = [2, 4, 6, 10]; // level index where dash / shield / time / blink unlock
 let scr = 'menu', attempts = [], route = [], cur = [], frameN = 0, echo = null, maxLv = 0, prog = {};
 // ---------- State ----------
 let G, W, H, lvl = 0, start = { x: 1, y: 1 }, goal = { x: 1, y: 1 };
 let P, state = 'play', deadT = 0, winT = 0, hitstop = 0, shake = 0, time = 0, runT = 0, started = false;
 let deaths = 0, lvlDeaths = 0, jb = 0, cy = 0, wt = 0, wdir = 0, lock = 0, hintT = 7;
-const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(), hints = [], cracks = [], en = [], orbs = [], hz = [], wells = []; let boss = null; let curHint = null, shieldT = 0, shieldCD = 0, inv = 0, timeT = 0, timeCD = 0, blinkCD = 0, idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1, dj = false;
+const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(), hints = [], cracks = [], en = [], orbs = [], hz = [], wells = []; let boss = null; let curHint = null, shieldT = 0, shieldCD = 0, inv = 0, timeT = 0, timeCD = 0, blinkCD = 0, idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1, dj = false, gCD = 0, pCD = 0, iCD = 0, slowT = 0;
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8 }));
 // ---------- Save slots (named games): each has its own deaths / stars / progress / achievements ----------
 let slot = ''; const SLOTS_KEY = 'void_slots', DEF_SLOT = 'اللاعب', slotKey = n => 'void_save_' + n;
 const readSlots = () => { try { return JSON.parse(localStorage.getItem(SLOTS_KEY) || '[]'); } catch (e) { return []; } };
 function applySave(sv) {
-  deaths = +(sv.deaths || 0); prog = sv.prog || {}; maxLv = sv.maxLv || 0; stats = Object.assign({ kills: 0, pokes: 0, ab: {} }, sv.st || {}); ach = sv.ac || {}; pd = sv.pd || {}; LO = sv.lo || [];
+  deaths = +(sv.deaths || 0); prog = sv.prog || {}; maxLv = sv.maxLv || 0; stats = Object.assign({ kills: 0, pokes: 0, ab: {} }, sv.st || {}); ach = sv.ac || {}; pd = sv.pd || {}; LO = sv.lo || []; LP = sv.lp || []; RW = sv.rw || {};
   if (!sv.v && Object.keys(prog).length) { const mv = i => i < 7 ? i : i < 10 ? i + 1 : i + 2, np = {}; for (const k in prog) np[mv(+k)] = prog[k]; prog = np; maxLv = mv(maxLv); } // levels were inserted: shift old progress
 }
 function loadSlot(n) { slot = n; try { localStorage.setItem('void_slot', n); } catch (e) { } let sv = {}; try { sv = JSON.parse(localStorage.getItem(slotKey(n)) || '{}'); } catch (e) { } applySave(sv); const pb = document.getElementById('play'); if (pb) pb.textContent = 'ابدأ — ' + n; }
-const save = () => { try { localStorage.setItem(slotKey(slot), JSON.stringify({ v: 2, deaths, prog, maxLv, st: stats, ac: ach, pd, lo: LO })); } catch (e) { } };
+const save = () => { try { localStorage.setItem(slotKey(slot), JSON.stringify({ v: 2, deaths, prog, maxLv, st: stats, ac: ach, pd, lo: LO, lp: LP, rw: RW })); } catch (e) { } };
 function newSlot(n) { const l = readSlots(); if (!l.includes(n)) { l.push(n); try { localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); } catch (e) { } } try { localStorage.setItem(slotKey(n), '{"v":2}'); } catch (e) { } loadSlot(n); }
 function delSlot(n) { let l = readSlots().filter(x => x != n); if (!l.length) l = [DEF_SLOT]; try { localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); localStorage.removeItem(slotKey(n)); } catch (e) { } if (n == slot) loadSlot(l[0]); }
 (() => { let l = readSlots(); if (!l.length) { l = [DEF_SLOT]; try { const old = localStorage.getItem('void_save'); if (old) localStorage.setItem(slotKey(DEF_SLOT), old); localStorage.setItem(SLOTS_KEY, JSON.stringify(l)); } catch (e) { } } let c = ''; try { c = localStorage.getItem('void_slot'); } catch (e) { } loadSlot(l.includes(c) ? c : l[0]); })();
@@ -118,7 +119,7 @@ function load(i) {
 }
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
-  jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; dashT = 0; canDash = true; dj = false;
+  jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; dashT = 0; canDash = true; dj = false; gCD = 0; pCD = 0; iCD = 0; slowT = 0;
   shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
   orbs.length = 0; for (const e of en) { if (e.dead && e.dAt >= lit.size) e.dead = false; e.x = e.hx; e.y = e.hy; e.st = 0; e.tm = 0; e.cd = 1.2; e.dir = -1; if (e.t == 'q') { e.ph = Math.PI; e.y = e.hy - 5; } }
 }
@@ -163,6 +164,7 @@ function burst(x, y, n, col, sp) { for (let i = 0; i < n; i++) { const a = Math.
 function die(force) {
   if (state != 'play') return;
   if (!force && (shieldT > 0 || inv > 0)) { if (shieldT > 0) { shieldT = 0; shieldCD = 6; inv = 1; burst(P.x + .4, P.y + .4, 24, '#7fe9ff', 9); shake = .15; chat('shield', .35, 2.4, 10); } return; }
+  if (!force && gCD <= 0 && has('aegis')) { gCD = 20; inv = 1; burst(P.x + .4, P.y + .4, 24, '#ffd36b', 9); shake = .15; sfx('shield'); chat('shield', .4, 2.4, 10); return; }
   state = 'dead'; deadT = .55; deaths++; lvlDeaths++; pd[lvl] = lvlDeaths; save(); attempts.push({ n: route.length, s: cur }); cur = []; if (attempts.length > 40) attempts.shift(); vib(35); for (const h of hints) if (Math.abs(P.x - h.x) < 9 && Math.abs(P.y - h.y) < 7) h.d = (h.d || 0) + 1; onDeath(); cracks.push({ x: P.x + .4, y: Math.min(P.y + .4, H - .6), a: Math.random() * 6.28 }); if (cracks.length > 150) cracks.shift();
   burst(P.x + .4, P.y + .4, 36, '#a66bff', 12); burst(P.x + .4, P.y + .4, 14, '#5ee7ff', 9); shake = .5; hitstop = .07;
 }
@@ -188,7 +190,7 @@ function update(dt) {
 
   const wl = Sw(p.x - .06, p.y + .2) || Sw(p.x - .06, p.y + p.h - .2), wr = Sw(p.x + p.w + .06, p.y + .2) || Sw(p.x + p.w + .06, p.y + p.h - .2);
   const wd = wl ? -1 : wr ? 1 : 0;
-  if (wd && !p.on) { wt = .1; wdir = wd; } else wt -= dt;
+  if (wd && !p.on) { wt = has('cling') ? .24 : .1; wdir = wd; } else wt -= dt;
   lock -= dt; cy = p.on ? COYOTE : cy - dt;
 
   // horizontal
@@ -205,13 +207,13 @@ function update(dt) {
   // gravity: heavier on the way down, cut when jump released, floaty apex
   let g = GRAV;
   if (p.vy > 0) g *= FALL_MUL; else if (!inp.jump) g *= CUT_MUL; else if (p.vy > -2.5) g *= APEX_MUL;
-  p.vy = Math.min(p.vy + g * dt, MAXFALL);
+  p.vy = Math.min(p.vy + g * dt, MAXFALL); if (has('glide') && inp.jump && p.vy > 4.5 && dashT <= 0) p.vy = 4.5;
   for (const w of wells) { const dx = w.x - p.x - .4, dy = w.y - p.y - .4, d = Math.hypot(dx, dy); if (d < 5) tip('well'); if (d < .42) die(); else if (d < 4) { const a = 24 * (1 - d / 4) * dt; p.vx += dx / d * a; p.vy += dy / d * a; } } // gravity wells pull toward their centre; the centre kills
   { const ty = Math.floor(p.y + .4), lt = G[ty] && G[ty][Math.floor(p.x + .4)]; if (lt == 'U') p.vy = p.vy > -8 ? Math.max(p.vy - 140 * dt, -8) : p.vy; }
-  if (wd && !p.on && p.vy > 0 && ax * wd > 0) p.vy = Math.min(p.vy, WALL_SLIDE);
+  if (wd && !p.on && p.vy > 0 && ax * wd > 0) p.vy = Math.min(p.vy, has('cling') ? 1.8 : WALL_SLIDE);
 
   // dash (Spaghettification): unlocked from level 2, one per air-time, recharges on ground/wall
-  if (shieldT > 0 && (shieldT -= dt) <= 0) shieldCD = 6; inv -= dt; shieldCD -= dt;
+  if (shieldT > 0 && (shieldT -= dt) <= 0) shieldCD = 6; inv -= dt; shieldCD -= dt; gCD -= dt; pCD -= dt; iCD -= dt; if (slowT > 0) slowT -= dt;
   if (timeT > 0 && (timeT -= dt) <= 0) timeCD = 8; timeCD -= dt;
   if (inp.sp) { inp.sp = false; if (has('shield') && shieldCD <= 0 && shieldT <= 0) { shieldT = 4; sfx('shield'); abil('s'); burst(p.x + .4, p.y + .4, 14, '#7fe9ff', 6); } }
   if (inp.tp) { inp.tp = false; if (has('time') && timeCD <= 0 && timeT <= 0) { timeT = 3; sfx('time'); abil('t'); burst(p.x + .4, p.y + .4, 18, '#b79cff', 7); chat('time', .35, 2.4, 10); } }
@@ -253,7 +255,7 @@ function update(dt) {
     if (r2 < 30) { d.vx += dx / r2 * 12 * dt; d.vy += dy / r2 * 12 * dt; } d.vx *= .98; d.vy *= .98; d.x += d.vx * dt; d.y += d.vy * dt;
     if (r2 < .6) { d.x = Math.random() * W; d.y = Math.random() * H; d.vx = d.vy = 0; }
   }
-  updEnemies(timeT > 0 ? dt * .35 : dt);
+  passives(); updEnemies(timeT > 0 ? dt * .35 : slowT > 0 ? dt * .4 : dt);
   curHint = hints.find(h => (h.d || 0) >= 3 && Math.abs(p.x - h.x) < 6 && Math.abs(p.y - h.y) < 6) || null;
   idle = (ax || inp.jump || !p.on) ? 0 : idle + dt;
   if (echo) { // event-driven: Void's clone waits until its line has fully finished (and nobody else is talking) before leaving
@@ -327,6 +329,7 @@ function render() {
   if (curHint && state == 'play') { const txt = ({ D: 'الفجوة أوسع من القفزة: اقفز واضغط ⚡ في الهوا', B: 'النطّاطة بتطيّرك أعلى من أي قفزة. وجدار المادة المظلمة مش بيتسلّق.', K: 'الاندفاعة ⚡ بتمزّق الأعداء وبتتشحن تاني بعد كل ضربة', R: 'اندفع ⚡ في الكرة الحمرا: بترجع على الحارس وتقتله', H: 'الدرع 🛡️ بيمتص ضربة واحدة (4 ثواني) وبعدها بتعدّي بأمان ثانية', Z: 'ارجّع كراته بالاندفاعة ⚡ على الزعيم — 6 ضربات. الدرع 🛡️ بيحميك', T: 'المناشير أسرع منك وبتطلع وتنزل مع بعض: اضغط ⏳ وعدّي وهي بطيئة (3 ثواني)', W: 'اضغط ✦ تفتح نفق دودي وتعدّي جدار رفيع (لحد 5 خانات)', V: 'الساعة بترمي حلقات كرات: بطّئ الزمن ⏳ واندفع ⚡ في كرة، ترجع عليه', L: 'الريح الصاعدة بترفعك. اتحرك يمين فوق جدار المادة المظلمة', O: 'بئر جاذبية: بيسحبك ناحيته، ومركزه بيبلعك. خليك بعيد عن النص', N: 'الحارس بيتنقل بين 3 أماكن ويرمي مراوح كرات: اندفع ⚡ في كرة ترجع عليه، أو اعبر بالنفق ✦' })[curHint.k]; ctx.font = `bold ${f}px system-ui`; const tw = ctx.measureText(txt).width + f * 2; ctx.fillStyle = 'rgba(20,10,50,.88)'; ctx.strokeStyle = '#5ee7ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(CW / 2 - tw / 2, CH - f * 3.2, tw, f * 2, 10); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, CW / 2, CH - f * 2.2); }
   if (scr == 'game') drawBtns();
   if (boss) drawBossBar();
+  if (slowT > 0) { ctx.fillStyle = 'rgba(120,100,255,.12)'; ctx.fillRect(0, 0, CW, CH); }
   if (timeT > 0) { ctx.fillStyle = 'rgba(70,50,160,.2)'; ctx.fillRect(0, 0, CW, CH); }
   if (state == 'win' && scr == 'game' && (!boss || winT < 1.4)) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${f * 2}px system-ui`; ctx.fillStyle = '#bff6ff'; ctx.fillText('✓ المرحلة خلصت!', CW / 2, CH / 2); }
   if (resumeT > 0 && scr == 'game') drawResume();
@@ -363,6 +366,16 @@ function hurtBoss() {
   const b = boss, cx = b.x + .4, cy = b.y + .4; b.hp--; b.inv = .9; burst(cx, cy, 30, '#ffd36b', 12); shake = .4; hitstop = .1;
   if (b.hp == 3 && !b.ck) { b.ck = 1; sfx('cp'); burst(cx, cy, 24, '#7dffb0', 8); say('نقطة حفظ: وصلت لنص صحة الزعيم. لو متّ هترجع من هنا.', 3.4, 1); }
   if (b.hp <= 0) { b.dead = true; b.dy = 0; b.boom = 0; hz.length = 0; orbs.length = 0; state = 'win'; winT = 4.6; shake = .6; hitstop = .25; unlock(b.k == 'A' ? 'boss3' : b.k == 'Y' ? 'boss2' : 'boss1'); say(pick(b.k == 'A' ? Q.bossdie3 : b.k == 'Y' ? Q.bossdie2 : Q.bossdie), 3.2, 0, 1); } else chat('boss', .3, 2.2, 8);
+}
+function passives() { // auto passives with their own cooldowns: pulse (repel/kill what comes close) + instinct (brief slow-mo near danger)
+  const p = P, px = p.x + .4, py = p.y + .4, near = (x, y, r) => Math.hypot(x - px, y - py) < r;
+  if (has('pulse') && pCD <= 0) {
+    let hit = orbs.some(o => !o.rf && o.o && near(o.x, o.y, 2.2)) || en.some(e => !e.dead && e.t != 'q' && e.t != 'w' && near(e.x + .4, e.y + .4, 1.8));
+    if (hit) { pCD = 9; for (const o of orbs) if (!o.rf && o.o && near(o.x, o.y, 3.2)) { o.rf = true; const dx = o.o.x + .4 - o.x, dy = o.o.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 14; o.vy = dy / d * 14; } for (const e of en) if (!e.dead && e.t != 'q' && e.t != 'w' && near(e.x + .4, e.y + .4, 2.6)) killEn(e); burst(px, py, 30, '#ff9ad5', 11); shake = .2; sfx('boom'); chat('reflect', .4, 2.4, 10); }
+  }
+  if (has('instinct') && iCD <= 0 && slowT <= 0 && timeT <= 0) {
+    if (orbs.some(o => !o.rf && near(o.x, o.y, 1.7)) || en.some(e => !e.dead && near(e.x + .4, e.y + .4, e.t == 'q' || e.t == 'w' ? 2.4 : 1.5)) || (boss && near(boss.x + .4, boss.y + .4, 2.2))) { slowT = .6; iCD = 10; burst(px, py, 14, '#b7a6ff', 6); sfx('time'); }
+  }
 }
 function killEn(e) { e.dead = true; e.dAt = lit.size; burst(e.x + .4, e.y + .4, 22, e.t == 'k' ? '#ff6b6b' : '#ffd36b', 9); shake = .22; hitstop = .06; canDash = true; dashCD = 0; tip('kill'); onKill(); }
 function updEnemies(dt) {
@@ -458,5 +471,5 @@ let last = 0, acc = 0, fa = 0, fc = 0;
 function frame(t) {
   if (last) { const d = t - last; if (d < 250) { fa += d; if (++fc >= 90) { const av = fa / fc; fa = fc = 0; if (opts.perf == 0 && av > 24) { if (dprCap > 1) { dprCap = Math.max(1, dprCap - .25); resize(); } else lowfx = true; } } } } // auto quality: lower resolution, then effects, if FPS drops
   acc += Math.min((t - last) / 1000, .1); last = t; while (acc >= 1 / 60) { if (started) { try { update(1 / 60); } catch (er) { console.error(er); if (state == 'win') winT = 0; } } acc -= 1 / 60; } try { voicePump(); } catch (er) { } try { render(); } catch (er) { console.error(er); } requestAnimationFrame(frame); }
-load(0); ready = true; scr = 'menu'; started = false; requestAnimationFrame(frame);
+auditLevels(); load(0); ready = true; scr = 'menu'; started = false; requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
