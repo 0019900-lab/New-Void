@@ -289,7 +289,7 @@ function autoEq(i) { // best 3 actives: all requirements first, then what you al
   const pp = poolP(i), rp2 = recP(i), p = pp.slice().sort((x, y) => (rp2.indexOf(x) + 9 * (rp2.indexOf(x) < 0)) - (rp2.indexOf(y) + 9 * (rp2.indexOf(y) < 0))).slice(0, PS);
   return { a: best.sort((x, y) => (LO.indexOf(x) + 99 * !LO.includes(x)) - (LO.indexOf(y) + 99 * !LO.includes(y))), p };
 }
-function auditLevels() { LEVELS.forEach((L, i) => { const k = Object.keys(L.need || {}); if (k.length > SLOTS) console.warn('LEVEL', i, 'needs', k.length, 'actives:', k); k.forEach(a => { if (AB[a].u > i) console.warn('LEVEL', i, 'needs locked ability', a); }); }); } // dev check: every level must be solvable with the 3 core slots
+function auditLevels() { LEVELS.forEach((L, i) => { if (L.seq) { const c = {}; L.seq.forEach(k => { if (k != 'cp') c[k] = (c[k] || 0) + 1; }); for (const k in c) { const nv = (typeof VAR !== 'undefined' && VAR[k]) || 1; if (c[k] - nv >= 2) console.warn('LEVEL', i, 'repeats', k, c[k] + 'x with only', nv, 'shape(s) - add variants'); } }  const k = Object.keys(L.need || {}); if (k.length > SLOTS) console.warn('LEVEL', i, 'needs', k.length, 'actives:', k); k.forEach(a => { if (AB[a].u > i) console.warn('LEVEL', i, 'needs locked ability', a); }); }); } // dev check: every level must be solvable with the 3 core slots
 function pendingReward(i) { cleanAb(); return BOSS.find(b => b < i && prog[b] && !RW[b]); }
 function enterLevel(i) {
   const b = pendingReward(i); if (b !== undefined) { openReward(b, () => enterLevel(i)); return; }
@@ -299,7 +299,7 @@ function enterLevel(i) {
 // ---------- shared juice ----------
 const PP = {}, SK = []; let skT = 0;
 function sparks(x, y, col, n = 14) { for (let j = 0; j < n; j++) { const a = Math.random() * 6.283, s = 50 + Math.random() * 150; SK.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .55 + Math.random() * .35, c: col }); } }
-function drawSparks() { const now = performance.now() / 1000, dt = Math.min(.05, now - (skT || now)); skT = now; for (let j = SK.length - 1; j >= 0; j--) { const s = SK[j]; s.l -= dt; if (s.l <= 0) { SK.splice(j, 1); continue; } s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 160 * dt; ctx.globalAlpha = Math.min(1, s.l * 2.5); ctx.fillStyle = s.c; ctx.fillRect(s.x - 2, s.y - 2, 4, 4); } ctx.globalAlpha = 1; }
+function drawSparks() { const now = performance.now() / 1000, dt = Math.min(.05, now - (skT || now)); skT = now; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let j = SK.length - 1; j >= 0; j--) { const s = SK[j]; s.l -= dt; if (s.l <= 0) { SK.splice(j, 1); continue; } s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 160 * dt; ctx.globalAlpha = Math.min(1, s.l * 2.5); ctx.fillStyle = s.c; glint(ctx, s.x, s.y, 2.3); } ctx.restore(); ctx.globalAlpha = 1; }
 function hot(x, y, w, h, key, fn) { UI.items.push({ x, y, w, h, key, fn }); return !!(UI.down && UI.down.key == key); }
 function abCard(x, y, w, h, k, order, mark, idx, age, key, fn) {
   const a = AB[k], eq = order >= 0, dn = hot(x, y, w, h, key, fn), pop = PP[k] = Math.max(0, (PP[k] || 0) - .045), sl = 1 - Math.min(1, Math.max(0, (age - idx * .07) / .3)), t = performance.now() / 1000;
@@ -308,7 +308,7 @@ function abCard(x, y, w, h, k, order, mark, idx, age, key, fn) {
   if (eq && !lowfx) { rr(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 17); ctx.strokeStyle = a.col; ctx.globalAlpha = (.18 + .12 * Math.sin(t * 3)) * (1 - sl); ctx.lineWidth = 6; ctx.stroke(); ctx.globalAlpha = 1 - sl; }
   rr(-w / 2, -h / 2, w, h, 14); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = eq ? 3 : 1.4; ctx.strokeStyle = eq ? a.col : 'rgba(150,130,210,.4)'; ctx.stroke();
   if (pop > .02) { ctx.beginPath(); ctx.arc(0, 0, (1 - pop) * w * .75, 0, 6.283); ctx.strokeStyle = a.col; ctx.globalAlpha = pop; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1 - sl; }
-  txt(a.i, 0, -h * .12, h * .38, '#fff', 'center', false, 'ltr'); fitTxt(a.n, 0, h * .3, w - 10, Math.max(11, h * .15), eq ? a.col : '#cdbfff', 'center');
+  abIc(k, 0, -h * .12, h * .38) || txt(a.i, 0, -h * .12, h * .38, '#fff', 'center', false, 'ltr'); fitTxt(a.n, 0, h * .3, w - 10, Math.max(11, h * .15), eq ? a.col : '#cdbfff', 'center');
   if (eq) { ctx.beginPath(); ctx.arc(w / 2 - 13, -h / 2 + 13, 11, 0, 6.283); ctx.fillStyle = a.col; ctx.fill(); txt(String(order + 1), w / 2 - 13, -h / 2 + 14, 13, '#1a0b33', 'center', true, 'ltr'); }
   if (mark) { ctx.beginPath(); ctx.arc(-w / 2 + 13, -h / 2 + 13, 11, 0, 6.283); ctx.fillStyle = mark == 'ok' ? '#2fbf86' : PAL.pink; ctx.fill(); txt(mark == 'ok' ? '✓' : '!', -w / 2 + 13, -h / 2 + 14, 14, '#fff', 'center', true, 'ltr'); }
   ctx.restore();
@@ -326,7 +326,7 @@ function loadoutRender() {
   if (!need.length) txt('المرحلة دي مش بتحتاج قدرة بعينها — جهّز اللي يعجبك', CW / 2, ry + rh / 2, f * .9, PAL.dim, 'center', false);
   else { txt('المرحلة دي محتاجة', CW * .95, ry + rh * .17, f * .75, PAL.dim, 'right', false); const n = need.length, cw = Math.min(CW * .29, 250), g = 10, x0 = CW / 2 - (cw * n + g * (n - 1)) / 2;
     need.forEach((k, j) => { const x = x0 + (n - 1 - j) * (cw + g), y = ry + rh * .3, h = rh * .62, good = LO.includes(k); rr(x, y, cw, h, 10); ctx.fillStyle = good ? 'rgba(40,160,110,.25)' : 'rgba(200,50,90,.28)'; ctx.fill(); ctx.strokeStyle = good ? '#5dffb0' : PAL.pink; ctx.lineWidth = 1.6; ctx.stroke();
-      txt(AB[k].i, x + cw - 24, y + h / 2, h * .5, '#fff', 'center', false, 'ltr'); fitTxt(AB[k].n, x + cw - 48, y + h * .36, cw - 100, f * .9, '#fff', 'right'); fitTxt(LEVELS[i].need[k].slice(0, 2).join(' • '), x + cw - 48, y + h * .72, cw - 100, f * .7, '#cdbfff', 'right', false); txt(good ? '✓' : '✗', x + 20, y + h / 2, f * 1.3, good ? '#5dffb0' : PAL.pink, 'center', true, 'ltr'); }); }
+      abIc(k, x + cw - 24, y + h / 2, h * .5) || txt(AB[k].i, x + cw - 24, y + h / 2, h * .5, '#fff', 'center', false, 'ltr'); fitTxt(AB[k].n, x + cw - 48, y + h * .36, cw - 100, f * .9, '#fff', 'right'); fitTxt(LEVELS[i].need[k].slice(0, 2).join(' • '), x + cw - 48, y + h * .72, cw - 100, f * .7, '#cdbfff', 'right', false); txt(good ? '✓' : '✗', x + 20, y + h / 2, f * 1.3, good ? '#5dffb0' : PAL.pink, 'center', true, 'ltr'); }); }
   // main: button abilities (right) + passives (left)
   const x0 = CW * .04, U = CW * .92, wp = U * .36, gp = U * .02, wa = U - wp - gp, py = CH * .35, ph = CH * .41, xa = x0 + wp + gp, xp = x0;
   [[xa, wa, 'قدرات الزرار', LO, SLOTS, pa], [xp, wp, 'قدرات سلبية', LP, PS, pp]].forEach(([x, w, title, arr, max, pool], pi) => {
@@ -351,7 +351,7 @@ function rewardRender() {
   BOSSREW[b].forEach((k, j) => {
     const a = AB[k], x = sx + (1 - j) * (cw + gp), y = CH * .24, on = RWD.pick == k, e = Math.min(1, Math.max(0, (age - j * .12) / .3)), dn = hot(x, y, cw, ch, 'r' + k, () => { RWD.pick = k; PP[k] = 1; sparks(x + cw / 2, y + ch / 2, a.col, 18); sfx('cp'); vib(12); });
     ctx.save(); ctx.translate(x + cw / 2, y + ch / 2 + (1 - e) * 30); ctx.scale(dn ? .97 : 1, dn ? .97 : 1); ctx.globalAlpha = e; rr(-cw / 2, -ch / 2, cw, ch, 18); ctx.fillStyle = on ? 'rgba(70,40,150,.95)' : 'rgba(26,14,62,.82)'; ctx.fill(); ctx.lineWidth = on ? 4 : 1.6; ctx.strokeStyle = on ? a.col : 'rgba(150,130,210,.45)'; ctx.stroke();
-    txt(a.i, 0, -ch * .24, ch * .3, '#fff', 'center', false, 'ltr'); txt(a.n, 0, ch * .02, Math.max(18, ch * .1), on ? a.col : PAL.fg); wrap(a.d, cw * .85).forEach((l, q) => txt(l, 0, ch * .17 + q * f * 1.3, f * .85, '#cdbfff', 'center', false)); txt('سلبية • من غير زرار', 0, ch * .4, f * .75, PAL.cy, 'center', true);
+    abIc(k, 0, -ch * .24, ch * .3) || txt(a.i, 0, -ch * .24, ch * .3, '#fff', 'center', false, 'ltr'); txt(a.n, 0, ch * .02, Math.max(18, ch * .1), on ? a.col : PAL.fg); wrap(a.d, cw * .85).forEach((l, q) => txt(l, 0, ch * .17 + q * f * 1.3, f * .85, '#cdbfff', 'center', false)); txt('سلبية • من غير زرار', 0, ch * .4, f * .75, PAL.cy, 'center', true);
     if (on) txt('✓', cw / 2 - 20, -ch / 2 + 22, 22, a.col, 'center', true, 'ltr'); ctx.restore();
   });
   const bw = Math.min(CW * .3, 270); ctx.font = 'bold 16px system-ui';
@@ -362,11 +362,11 @@ function rewardRender() {
 const btnFlash = [0, 0, 0, 0, 0];
 function BP(k) { const s = [.85, 1, 1.18][opts.bs == null ? 1 : opts.bs], r = T * .8 * s, pitch = r * 2 + T * .3; return { x: CW - Math.max(10, CW * .018) - r - T * .15, y: CH - T * .45 - r - k * pitch, r }; }
 function btnHit(x, y) { let best = -1, bd = 1e9; actList().forEach((_, k) => { const b = BP(k), d = Math.hypot(x - b.x, y - b.y); if (d < b.r * 1.3 && d < bd) { bd = d; best = k; } }); return best; }
-function ring(b, r, fr, col, on, ic, size) { ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 6.283); ctx.fillStyle = 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,160,255,.22)'; ctx.stroke(); ctx.lineWidth = 3.2; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(b.x, b.y, r, -Math.PI / 2, -Math.PI / 2 + 6.2832 * Math.max(.001, Math.min(1, fr))); ctx.stroke(); ctx.globalAlpha = on ? 1 : .42; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${size}px system-ui`; ctx.fillText(ic, b.x, b.y + 1); ctx.direction = 'rtl'; ctx.globalAlpha = 1; }
+function ring(b, r, fr, col, on, ic, size, id) { ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 6.283); ctx.fillStyle = 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,160,255,.22)'; ctx.stroke(); ctx.lineWidth = 3.2; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(b.x, b.y, r, -Math.PI / 2, -Math.PI / 2 + 6.2832 * Math.max(.001, Math.min(1, fr))); ctx.stroke(); ctx.globalAlpha = on ? 1 : .42; if (!(id && abIc(id, b.x, b.y + 1, size))) { ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${size}px system-ui`; ctx.fillText(ic, b.x, b.y + 1); ctx.direction = 'rtl'; } ctx.globalAlpha = 1; }
 function drawBtns() {
   const st = { dash: [canDash ? Math.max(0, Math.min(1, 1 - dashCD / .35)) : 0, dashT > 0, canDash && dashCD <= 0], shield: [shieldT > 0 ? shieldT / 4 : shieldCD > 0 ? 1 - shieldCD / 6 : 1, shieldT > 0, shieldCD <= 0 && shieldT <= 0], time: [timeT > 0 ? timeT / 3 : timeCD > 0 ? 1 - timeCD / 8 : 1, timeT > 0, timeCD <= 0 && timeT <= 0], blink: [blinkCD > 0 ? 1 - blinkCD / 1.2 : 1, false, blinkCD <= 0], minihole: [mh ? mh.t / 1.8 : mhCD > 0 ? 1 - mhCD / 6 : 1, !!mh || !!mseed, mhCD <= 0 && !mh && !mseed] };
-  actList().forEach((id, k) => { const [fr, act, rdy] = st[id], b = BP(k), f = btnFlash[k] = Math.max(0, btnFlash[k] - .08); if (f > 0) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (1 + f * .12), 0, 6.283); ctx.fillStyle = 'rgba(150,120,255,.55)'; ctx.fill(); } ring(b, b.r, fr, act ? '#fff' : AB[id].col, rdy || act, AB[id].i, b.r * .95); });
+  actList().forEach((id, k) => { const [fr, act, rdy] = st[id], b = BP(k), f = btnFlash[k] = Math.max(0, btnFlash[k] - .08); if (f > 0) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (1 + f * .12), 0, 6.283); ctx.fillStyle = 'rgba(150,120,255,.55)'; ctx.fill(); } ring(b, b.r, fr, act ? '#fff' : AB[id].col, rdy || act, AB[id].i, b.r * .95, id); });
   const m = Math.max(10, CW * .016), pr = Math.max(32, T * 1.05) * .52, rc = pr * .85, pst = { djump: [dj ? 0 : 1, !dj], glide: [1, 1], cling: [1, 1], recharge: [1, 1], pulse: [pCD > 0 ? 1 - pCD / 9 : 1, pCD <= 0], instinct: [iCD > 0 ? 1 - iCD / 10 : 1, iCD <= 0 && slowT <= 0] };
-  EQ.filter(k => AB[k].passive).forEach((id, q) => { const b = { x: CW - m - pr, y: m + pr * 2 + 12 + rc + q * (rc * 2 + 8) }, [fr, on] = pst[id]; ring(b, rc, fr, AB[id].col, on, AB[id].i, rc * 1); });
+  EQ.filter(k => AB[k].passive).forEach((id, q) => { const b = { x: CW - m - pr, y: m + pr * 2 + 12 + rc + q * (rc * 2 + 8) }, [fr, on] = pst[id]; ring(b, rc, fr, AB[id].col, on, AB[id].i, rc * 1, id); });
 }
 

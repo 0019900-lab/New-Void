@@ -27,8 +27,8 @@ function paPick(p) {
   if (pa.wasOn && !on && p.vy < 0) pa.take = now;
   if (!on) pa.fall = Math.max(pa.fall, p.vy); else { if (!pa.wasOn && pa.fall > 5) pa.land = now; pa.fall = 0; }
   pa.wasOn = on;
-  if (dashT > 0 && !pa.dOn) { pa.dOn = true; pa.dS = now; dfx.push({ x0: p.x + .4, x1: p.x + .4, y: p.y + .85 - VCY, d: dashDir || 1, t0: now, live: true }); } else if (dashT <= 0) { pa.dOn = false; for (const e of dfx) if (e.live) { e.live = false; e.tEnd = now; } }
-  for (const e of dfx) if (e.live) e.x1 = p.x + .4;
+  if (dashT > 0 && !pa.dOn) { pa.dOn = true; pa.dS = now; dfx.push({ x0: p.x + .4, x1: p.x + .4, y: p.y + p.h - VCY, d: dashDir || 1, t0: now, live: true }); } else if (dashT <= 0) { pa.dOn = false; for (const e of dfx) if (e.live) { e.live = false; e.tEnd = now; } }
+  for (const e of dfx) if (e.live) { e.x1 = p.x + .4; e.y = p.y + p.h - VCY; }
   if (state == 'dead') return ['death', Math.min(15, Math.floor((1 - deadT / .8) * 16))];
   if (state == 'win') { if (now - pa.win0 > 5) pa.win0 = now; return ['win', Math.min(15, Math.floor((now - pa.win0) / 1.5 * 16))]; } pa.win0 = -9;
   if (pa.sp0 !== pa.spSeen) { pa.spSeen = pa.sp0; afx.push(aOK('fx_dash2') ? { k: 'fx_dash2', f0: 9, nf: 6, x: p.x + .4, y: p.y + .8 - VCY, d: 0, t0: now + .18, dur: .6, s: 3.6 } : { k: 'fx_rift', x: p.x + .4, y: p.y + .3, d: 0, t0: now, dur: .65, s: 3.4 * VS / 2.6 }); }
@@ -74,27 +74,34 @@ function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
 }
 
 function drawDashBeam() { drawDashSheet(); }
-function drawDashSheet() { // flowing energy beam attached to Void: waving strands that stream from the body and pull back into it, then a small burst from the approved sheet
-  const now = performance.now() / 1000, low = typeof lowfx !== 'undefined' && lowfx, N = 26;
+function glint(c, x, y, s) { c.beginPath(); c.moveTo(x, y - s * 2); c.quadraticCurveTo(x, y, x + s * 2, y); c.quadraticCurveTo(x, y, x, y + s * 2); c.quadraticCurveTo(x, y, x - s * 2, y); c.quadraticCurveTo(x, y, x, y - s * 2); c.fill(); } // 4-point sparkle (caller sets fillStyle/alpha) - used instead of square pixels
+function drawDashSheet() { // energy beam that grows out of Void's own body (zero width at the centre, swells right behind the body, tapers away) + soft energy burst at the end. No hard edges, no rings.
+  const now = performance.now() / 1000, low = typeof lowfx !== 'undefined' && lowfx, N = 24;
   for (let i = dfx.length - 1; i >= 0; i--) {
-    const e = dfx[i], age = now - e.t0, ea = e.live ? 0 : now - (e.tEnd || e.t0); if (age > 2 || (!e.live && ea > .45)) { dfx.splice(i, 1); continue; }
-    const d = e.d, y = e.y, head = e.x1 - d * .12, retract = e.live ? 0 : Math.min(1, ea / .3), fade = e.live ? 1 : Math.max(0, 1 - ea / .38), L = (Math.abs(e.x1 - e.x0) + .8) * (1 - retract * .9) + .2;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    const e = dfx[i], age = now - e.t0, ea = e.live ? 0 : now - (e.tEnd || e.t0); if (age > 2 || (!e.live && ea > .5)) { dfx.splice(i, 1); continue; }
+    const d = e.d, y = e.y, head = e.x1, retract = e.live ? 0 : Math.min(1, ea / .3), fade = e.live ? 1 : Math.max(0, 1 - ea / .38), L = (Math.abs(e.x1 - e.x0) + 1.2) * (1 - retract * .85) + .3, th = 1.0;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (fade > 0) {
-      const tx = head - d * L, g = ctx.createLinearGradient(head, 0, tx, 0); g.addColorStop(0, 'rgba(235,252,255,' + (.85 * fade) + ')'); g.addColorStop(.35, 'rgba(94,231,255,' + (.55 * fade) + ')'); g.addColorStop(1, 'rgba(140,100,255,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(head, y - .42); ctx.lineTo(tx, y); ctx.lineTo(head, y + .42); ctx.closePath(); ctx.fill();
-      const S = [[0, .14, .22, '150,235,255', 1], [2.1, .18, .14, '120,200,255', .9], [4.2, .15, .14, '190,140,255', .85]];
+      const tx = head - d * L, g = ctx.createLinearGradient(head, 0, tx, 0); g.addColorStop(0, 'rgba(235,252,255,' + (.9 * fade) + ')'); g.addColorStop(.3, 'rgba(94,231,255,' + (.6 * fade) + ')'); g.addColorStop(.7, 'rgba(140,100,255,' + (.2 * fade) + ')'); g.addColorStop(1, 'rgba(140,100,255,0)');
+      const hw = u => th / 2 * Math.sin(Math.min(1, u / .22) * 1.5708) * Math.pow(1 - u, 1.25), shape = k => { ctx.beginPath(); for (let j = 0; j <= N; j++) { const u = j / N; ctx.lineTo(head - d * u * L, y - hw(u) * k); } for (let j = N; j >= 0; j--) { const u = j / N; ctx.lineTo(head - d * u * L, y + hw(u) * k); } ctx.closePath(); };
+      if (!low) { ctx.globalAlpha = .32; ctx.fillStyle = g; shape(1.9); ctx.fill(); }
+      ctx.globalAlpha = 1; ctx.fillStyle = g; shape(1); ctx.fill();
+      const S = [[0, .13, .2, '150,235,255', 1], [2.1, .17, .13, '120,200,255', .9], [4.2, .14, .13, '190,140,255', .85]];
       for (const [ph, amp, w0, col, a0] of (low ? S.slice(0, 1) : S)) {
         let px = head, py = y;
         for (let k = 1; k <= N; k++) {
-          const u = k / N, x = head - d * u * L, env = Math.sin(Math.min(1, u * 1.8) * 1.5708) * (1 - u * .35), yy = y + Math.sin(u * L * 6.5 - now * 36 + ph) * amp * env, q = Math.pow(1 - u, .9);
-          ctx.globalAlpha = a0 * fade * Math.pow(1 - u, 1.1); ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = w0 * q + .006; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, yy); ctx.stroke(); px = x; py = yy;
+          const u = k / N, x = head - d * u * L, env = Math.sin(Math.min(1, u * 4) * 1.5708) * (1 - u * .35), yy = y + Math.sin(u * L * 6.5 - now * 36 + ph) * amp * env, q = Math.pow(1 - u, .9);
+          ctx.globalAlpha = a0 * fade * Math.pow(1 - u, 1.1) * Math.min(1, u * 8); ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = w0 * q + .006; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, yy); ctx.stroke(); px = x; py = yy;
         }
       }
-      if (!low) { ctx.lineWidth = .03; for (let j = 0; j < 4; j++) { const oy = (j < 2 ? -1 : 1) * (.2 + (j & 1) * .14), ln = L * (.45 + ((j * 37) % 5) / 5 * .5), sx = head - d * .25, ex = sx - d * ln, gg = ctx.createLinearGradient(sx, 0, ex, 0); gg.addColorStop(0, 'rgba(210,248,255,' + (.7 * fade) + ')'); gg.addColorStop(1, 'rgba(210,248,255,0)'); ctx.strokeStyle = gg; ctx.globalAlpha = 1; ctx.beginPath(); ctx.moveTo(sx, y + oy); ctx.lineTo(ex, y + oy); ctx.stroke(); } }
+      if (!low) { ctx.lineWidth = .03; for (let j = 0; j < 4; j++) { const oy = (j < 2 ? -1 : 1) * (.2 + (j & 1) * .14), ln = L * (.45 + ((j * 37) % 5) / 5 * .5), sx = head - d * .5, ex = sx - d * ln, gg = ctx.createLinearGradient(sx, 0, ex, 0); gg.addColorStop(0, 'rgba(210,248,255,0)'); gg.addColorStop(.15, 'rgba(210,248,255,' + (.7 * fade) + ')'); gg.addColorStop(1, 'rgba(210,248,255,0)'); ctx.strokeStyle = gg; ctx.globalAlpha = 1; ctx.beginPath(); ctx.moveTo(sx, y + oy); ctx.lineTo(ex, y + oy); ctx.stroke(); } }
     }
-    const rA = Math.min(1, age / .22); if (rA < 1) { ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(160,240,255,' + (.8 * (1 - rA)) + ')'; ctx.lineWidth = .07 * (1 - rA) + .01; ctx.beginPath(); ctx.ellipse(e.x0, y, .25 + rA * .7, .45 + rA * .9, 0, 0, 6.283); ctx.stroke(); }
-    if (!e.live && aOK('fx_dash2')) { const f = 8 + Math.min(6, Math.floor(ea / .42 * 7)), af = f <= 8 ? .78 : .5, S2 = 3.0; ctx.globalAlpha = .9; ctx.translate(e.x1, y); ctx.scale(d < 0 ? -1 : 1, 1); aDraw(ctx, 'fx_dash2', f, -S2 * af, -S2 * .5, S2, S2); }
+    const rA = Math.min(1, age / .2); if (rA < 1) { const R = .35 + rA * 1.1, gg = ctx.createRadialGradient(e.x0, y, 0, e.x0, y, R); gg.addColorStop(0, 'rgba(190,245,255,' + (.55 * (1 - rA)) + ')'); gg.addColorStop(1, 'rgba(94,231,255,0)'); ctx.globalAlpha = 1; ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(e.x0, y, R, 0, 6.283); ctx.fill(); } // soft start flash (was a hollow ring)
+    if (!e.live && ea < .42) { // end: energy bloom + tapered rays + sparkles (procedural, replaces the sheet frames that showed hard-edged blocks)
+      const u = ea / .42, R = .3 + u * 1.6, gg = ctx.createRadialGradient(e.x1, y, 0, e.x1, y, R); gg.addColorStop(0, 'rgba(235,252,255,' + (.7 * (1 - u)) + ')'); gg.addColorStop(.5, 'rgba(94,231,255,' + (.35 * (1 - u)) + ')'); gg.addColorStop(1, 'rgba(140,100,255,0)'); ctx.globalAlpha = 1; ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(e.x1, y, R, 0, 6.283); ctx.fill();
+      if (!low) { for (let j = 0; j < 8; j++) { const an = j * .7854 + .3, r0 = .25 + u * .5, r1 = r0 + (.5 + (j & 1) * .35) * (1 - u * .5); ctx.strokeStyle = 'rgba(210,248,255,' + (.7 * (1 - u)) + ')'; ctx.lineWidth = .05 * (1 - u) + .01; ctx.beginPath(); ctx.moveTo(e.x1 + Math.cos(an) * r0, y + Math.sin(an) * r0); ctx.lineTo(e.x1 + Math.cos(an) * r1, y + Math.sin(an) * r1); ctx.stroke(); }
+        for (let j = 0; j < 6; j++) { const an = j * 1.047 + .6, r = .4 + u * (.9 + (j % 3) * .35); ctx.globalAlpha = (1 - u) * .9; ctx.fillStyle = j & 1 ? '#bff6ff' : '#d9c4ff'; glint(ctx, e.x1 + Math.cos(an) * r, y + Math.sin(an) * r, .05 + .03 * (j % 2)); } }
+    }
     ctx.restore();
   }
 }

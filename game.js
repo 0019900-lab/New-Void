@@ -18,11 +18,11 @@ const box = (w, h, rs) => {
   return g;
 };
 const PAT = {
-  spikes: x => [[x + 3, 9, 2, 1, '^']],
-  pit: x => [[x + 3, 10, 4, 1, '^']],
-  stairs: x => [[x + 2, 8, 3, 2, '#'], [x + 5, 6, 3, 4, '#']],
-  field: x => [[x + 1, 9, 7, 1, '^'], [x + 2, 7, 2, 1, '#'], [x + 5, 7, 2, 1, '#']],
-  dashgap: x => [[x, 9, 1, 1, 'D'], [x + 2, 10, 7, 1, '^']],
+  spikes: (x, v) => v == 1 ? [[x + 2, 9, 1, 1, '^'], [x + 5, 9, 1, 1, '^']] : v == 2 ? [[x + 3, 9, 3, 1, '^']] : [[x + 3, 9, 2, 1, '^']],
+  pit: (x, v) => v == 1 ? [[x + 3, 10, 3, 1, '^']] : [[x + 3, 10, 4, 1, '^']],
+  stairs: (x, v) => v == 1 ? [[x + 2, 8, 2, 2, '#'], [x + 4, 7, 2, 3, '#'], [x + 6, 6, 2, 4, '#']] : v == 2 ? [[x + 2, 8, 2, 2, '#'], [x + 5, 7, 3, 3, '#']] : [[x + 2, 8, 3, 2, '#'], [x + 5, 6, 3, 4, '#']],
+  field: (x, v) => v == 1 ? [[x + 1, 9, 7, 1, '^'], [x + 1, 7, 2, 1, '#'], [x + 4, 7, 2, 1, '#'], [x + 7, 7, 1, 1, '#']] : [[x + 1, 9, 7, 1, '^'], [x + 2, 7, 2, 1, '#'], [x + 5, 7, 2, 1, '#']],
+  dashgap: (x, v) => [[x, 9, 1, 1, 'D'], [x + 2, 10, v == 1 ? 6 : 7, 1, '^']],
   dashchain: x => [[x + 1, 10, 21, 1, '^'], [x + 1, 8, 2, 1, '#'], [x + 10, 8, 2, 1, '#'], [x + 19, 8, 2, 1, '#']],
   patrol: x => [[x + 1, 9, 1, 1, 'K'], [x + 7, 9, 1, 1, 'e']],
   guard: x => [[x + 1, 9, 1, 1, 'R'], [x + 5, 9, 1, 1, '^'], [x + 10, 9, 1, 1, 'k']],
@@ -35,8 +35,8 @@ const PAT = {
   blinkpit: x => [[x + 2, 10, 9, 1, '^']],
   blinkmaze: x => [[x + 4, 1, 2, 9, '#'], [x + 11, 1, 2, 9, '#'], [x + 8, 9, 1, 1, 'e']],
   lift: x => [[x, 9, 1, 1, 'L'], [x + 2, 1, 3, 9, 'U'], [x + 5, 3, 5, 7, 'g']],
-  crumble: x => [[x + 1, 10, 12, 1, '^'], [x + 2, 9, 1, 1, 'c'], [x + 5, 9, 1, 1, 'c'], [x + 8, 9, 1, 1, 'c'], [x + 11, 9, 1, 1, 'c']],
-  wall: x => [[x + 3, 5, 1, 5, '#'], [x + 4, 5, 3, 1, '#']],
+  crumble: (x, v) => [[x + 1, 10, 12, 1, '^'], [x + 2, 9, 1, 1, 'c'], [x + 5, v == 1 ? 8 : 9, 1, 1, 'c'], [x + 8, 9, 1, 1, 'c'], [x + 11, v == 1 ? 8 : 9, 1, 1, 'c']],
+  wall: (x, v) => v == 1 ? [[x + 3, 6, 1, 4, '#'], [x + 4, 6, 3, 1, '#']] : [[x + 3, 5, 1, 5, '#'], [x + 4, 5, 3, 1, '#']],
   bounce: x => [[x, 9, 1, 1, 'B'], [x + 2, 9, 1, 1, 'b'], [x + 5, 5, 2, 5, 'g']],
   well: x => [[x + 2, 10, 4, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O']],
   gauntlet2: x => [[x + 2, 9, 1, 1, 'e'], [x + 7, 9, 1, 1, 'e'], [x + 10, 9, 2, 1, '^'], [x + 15, 9, 1, 1, 'k'], [x + 19, 9, 1, 1, 'e']],
@@ -44,10 +44,12 @@ const PAT = {
   cp: x => [[x + 2, 9, 1, 1, 'C']],
 };
 const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 14, wall: 10, bounce: 10, dashchain: 24, patrol: 14, guard: 14, starpair: 14, cometzone: 14, gauntlet: 16, shieldwalk: 14, sawrun: 16, blinkwall: 12, blinkpit: 15, blinkmaze: 18, lift: 12, well: 14, gauntlet2: 23, sawrun2: 22, cp: 6 };
+// Variants: a piece that repeats inside one level is drawn with a different shape each time (same designed solution, so PNEED is unchanged). VAR = how many shapes a piece has.
+const VAR = { spikes: 3, pit: 2, stairs: 3, field: 2, dashgap: 2, crumble: 2, wall: 2 };
 function runway(n, seq, par) {
-  let x = 6; const r = [[2, 9, 1, 1, 'S']];
-  let lc = 0; seq.forEach((k, i) => { if (k == 'cp' && (x - lc < 38 || seq.slice(i + 1).reduce((a, q) => a + PW[q], 0) < 26)) return; if (k == 'cp') lc = x; r.push(...PAT[k](x)); x += PW[k]; });
-  r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par, need: needOf(seq) };
+  let x = 6; const seen = {}; const r = [[2, 9, 1, 1, 'S']];
+  let lc = 0; seq.forEach((k, i) => { if (k == 'cp' && (x - lc < 38 || seq.slice(i + 1).reduce((a, q) => a + PW[q], 0) < 26)) return; if (k == 'cp') lc = x; const c = seen[k] = (seen[k] || 0) + 1, nv = VAR[k] || 1, v = nv > 1 ? ((c - 1) + Math.floor((c - 1) / nv)) % nv : 0; r.push(...PAT[k](x, v)); x += PW[k]; });
+  r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par, need: needOf(seq), seq };
 }
 function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges, n3 (odd) glass+bounce stages
   const H = 3 * (n1 + n2) + 5 * n3 + 5, L = i => H - 5 - 3 * i, r = [[2, H - 2, 2, 1, '^'], [1, H - 2, 1, 1, 'S']];
@@ -183,7 +185,7 @@ function drawAbCard() { // 'new ability acquired' card: pauses the game until ta
   if (!newAb) return; const a = AB[newAb.k], age = Math.min(1, (performance.now() - newAb.t0) / 450), cx = CW / 2, f = Math.max(14, CH * .04);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.save(); ctx.fillStyle = 'rgba(6,2,20,' + (.82 * age) + ')'; ctx.fillRect(0, 0, CW, CH); ctx.globalAlpha = age;
   const g = ctx.createRadialGradient(cx, CH * .34, 5, cx, CH * .34, CH * .4); g.addColorStop(0, a.col + '88'); g.addColorStop(1, a.col + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
-  txt('✦ قدرة جديدة اكتسبتها ✦', cx, CH * .12, f * 1.3, PAL.gold); ctx.font = (CH * .17 * (1 + (1 - age) * .5)) + 'px system-ui'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(a.i, cx, CH * .34); ctx.direction = 'rtl';
+  txt('✦ قدرة جديدة اكتسبتها ✦', cx, CH * .12, f * 1.3, PAL.gold); ctx.font = (CH * .17 * (1 + (1 - age) * .5)) + 'px system-ui'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; if (!abIc(newAb.k, cx, CH * .34, CH * .17 * (1 + (1 - age) * .5))) ctx.fillText(a.i, cx, CH * .34); ctx.direction = 'rtl';
   txt(a.n, cx, CH * .54, f * 1.7, a.col); txt(a.how, cx, CH * .64, f * .95, '#e9ddff', 'center', false); txt(a.d, cx, CH * .72, f * .85, PAL.dim, 'center', false); txt('اضغط للمتابعة', cx, CH * .9, f * .9, PAL.fg, 'center', false); ctx.restore();
 }
 function lookTarget(p) { // nearest enemy / boss / orb / well / spike to look at
@@ -241,7 +243,7 @@ function update(dt) {
   mhCD -= dt; if (inp.hp) { inp.hp = false; if (has('minihole') && mhCD <= 0 && !mh && !mseed) openMH(); } updMH(dt);
   if (p.on || wd) { canDash = true; dj = false; } dashCD -= dt;
   if (inp.dp) { inp.dp = false; if (has('dash') && canDash && dashCD <= 0 && dashT <= 0) { dashT = .16; canDash = false; dashCD = .35; dashDir = ax ? Math.sign(ax) : p.face; p.face = dashDir; squash(1.6, .55); shake = .15; burst(p.x + .4, p.y + .4, 12, '#5ee7ff', 8); tip('dash'); sfx('dash'); abil('d'); } }
-  if (dashT > 0) { dashT -= dt; p.vx = dashDir * 24; p.vy = 0; trail.push({ x: p.x, y: p.y, a: .8 }); if (dashT <= 0) p.vx = dashDir * VMAX * 1.2; }
+  if (dashT > 0) { dashT -= dt; p.vx = dashDir * 24; p.vy = 0; if (dashT <= 0) p.vx = dashDir * VMAX * 1.2; }
   // move X
   p.x += p.vx * dt;
   for (let ty = Math.floor(p.y + .01); ty <= Math.floor(p.y + p.h - .01); ty++)
@@ -295,7 +297,7 @@ function update(dt) {
   if (state == 'play' && Math.abs(p.x + .4 - goal.x - .5) < .6 && Math.abs(p.y + .4 - goal.y - .5) < .7) { state = 'win'; winT = 1.8; onWin(); burst(goal.x + .5, goal.y + .5, 40, '#5ee7ff', 10); }
   if (state == 'play' && p.y > H + 2) die(true);
 
-  if (Math.abs(p.vx) > 7 || p.vy > 14 || p.vy < -14) trail.push({ x: p.x, y: p.y, a: .5 });
+  if (dashT <= 0 && (Math.abs(p.vx) > 7 || p.vy > 14 || p.vy < -14)) trail.push({ x: p.x, y: p.y, a: .5 });
   for (const t of trail) t.a -= dt * 3; while (trail.length && trail[0].a <= 0) trail.shift();
   const c = camTarget(); cam.x += (c.x - cam.x) * .12; cam.y += (c.y - cam.y) * .12;
 }
@@ -332,7 +334,7 @@ function render() {
   for (const w of wells) { if (w.x < cam.x - 5 || w.x > cam.x + vw + 5) continue; ctx.save(); ctx.translate(w.x, w.y); if (!lowfx) { const g = ctx.createRadialGradient(0, 0, .2, 0, 0, 4); g.addColorStop(0, 'rgba(120,60,255,.3)'); g.addColorStop(1, 'rgba(120,60,255,0)'); ctx.fillStyle = g; ctx.fillRect(-4, -4, 8, 8); } ctx.strokeStyle = 'rgba(190,150,255,.4)'; ctx.lineWidth = .04; for (let k = 0; k < 3; k++) { const ph = (time * .7 + k / 3) % 1, r = 4 - ph * 3.4; ctx.globalAlpha = Math.min(1, ph * 3) * (1 - ph) * .9; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke(); } ctx.globalAlpha = 1; ctx.rotate(time * 2); ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, 0, .42, 0, 6.283); ctx.fill(); ctx.strokeStyle = '#b79cff'; ctx.lineWidth = .08; ctx.beginPath(); ctx.arc(0, 0, .5, 0, 4.2); ctx.stroke(); ctx.strokeStyle = '#5ee7ff'; ctx.beginPath(); ctx.arc(0, 0, .62, 3, 5.6); ctx.stroke(); ctx.restore(); }
   drawEnemies();
   // trail + player
-  for (const t of trail) { ctx.fillStyle = `rgba(140,100,255,${t.a * .22})`; ctx.beginPath(); ctx.arc(t.x + .4, t.y + .4, .28, 0, 6.283); ctx.fill(); }
+  if (trail.length) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#b79cff'; for (const t of trail) { ctx.globalAlpha = Math.min(1, t.a) * .5; glint(ctx, t.x + .4, t.y + .45, .05 + t.a * .05); } ctx.restore(); }
   drawDashBeam();
   if (scr == 'game') {
     const p = P, cx = p.x + p.w / 2, cyy = p.y + .8 - VCY, glow = ctx.createRadialGradient(cx, cyy, .1, cx, cyy, .95); glow.addColorStop(0, 'rgba(110,70,255,.28)'); glow.addColorStop(1, 'rgba(110,70,255,0)'); if (!lowfx && state != 'dead') { ctx.fillStyle = glow; ctx.fillRect(cx - .95, cyy - .95, 1.9, 1.9); }
@@ -347,7 +349,7 @@ function render() {
     if (state != 'dead') drawTimeFx(cx, cyy, time);
   }
   drawFx();
-  for (const q of parts) { ctx.globalAlpha = Math.max(0, q.l * 1.6); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, q.s, q.s); } ctx.globalAlpha = 1;
+  drawParts();
 
   // HUD
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const f = Math.max(14, T * .42); ctx.font = `bold ${f}px system-ui`; ctx.textBaseline = 'top'; ctx.fillStyle = '#e9ddff';
@@ -536,3 +538,14 @@ function frame(t) {
   acc += Math.min((t - last) / 1000, .1); last = t; while (acc >= 1 / 60) { if (started) { try { update(1 / 60); } catch (er) { console.error(er); if (state == 'win' && !(boss && boss.dead && ++errN < 90)) winT = 0; } } acc -= 1 / 60; } try { voicePump(); } catch (er) { } try { render(); } catch (er) { console.error(er); } requestAnimationFrame(frame); }
 auditLevels(); load(0); ready = true; scr = 'menu'; started = false; requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+
+function drawParts() { // particles are energy streaks + sparkles (Void is a black hole - no square pixels)
+  if (!parts.length) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const q of parts) {
+    const a = Math.max(0, Math.min(1, q.l * 1.6)); if (a <= 0) continue; const c = q.c || '#c9b6ff', s = q.s || .1, sp = Math.hypot(q.vx || 0, q.vy || 0);
+    ctx.globalAlpha = a; ctx.fillStyle = c; ctx.strokeStyle = c;
+    if (sp > 1.2) { ctx.lineWidth = s * .55; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx * .05, q.y - q.vy * .05); ctx.stroke(); }
+    if (s > .09 && !lowfx) glint(ctx, q.x, q.y, s * .8); else { ctx.beginPath(); ctx.arc(q.x, q.y, s * .55, 0, 6.283); ctx.fill(); }
+  }
+  ctx.restore();
+}
