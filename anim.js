@@ -23,7 +23,7 @@ function paPick(p) {
   if (pa.wasOn && !on && p.vy < 0) pa.take = now;
   if (!on) pa.fall = Math.max(pa.fall, p.vy); else { if (!pa.wasOn && pa.fall > 5) pa.land = now; pa.fall = 0; }
   pa.wasOn = on;
-  if (dashT > 0 && !pa.dOn) { pa.dOn = true; dfx.push({ x0: p.x + .4, x1: p.x + .4, y: p.y + .45, d: dashDir || 1, t0: now, live: true }); } else if (dashT <= 0) { pa.dOn = false; for (const e of dfx) if (e.live) { e.live = false; e.tEnd = now; } }
+  if (dashT > 0 && !pa.dOn) { pa.dOn = true; pa.dS = now; dfx.push({ x0: p.x + .4, x1: p.x + .4, y: p.y + .85 - VCY, d: dashDir || 1, t0: now, live: true }); } else if (dashT <= 0) { pa.dOn = false; for (const e of dfx) if (e.live) { e.live = false; e.tEnd = now; } }
   for (const e of dfx) if (e.live) e.x1 = p.x + .4;
   if (state == 'dead') return ['death', Math.min(15, Math.floor((1 - deadT / .8) * 16))];
   if (state == 'win') { if (now - pa.win0 > 5) pa.win0 = now; return ['win', Math.min(15, Math.floor((now - pa.win0) / 1.5 * 16))]; } pa.win0 = -9;
@@ -56,16 +56,29 @@ function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
   const f = now * 8, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; return aDraw(ctx, v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16, x, x, w, w);
 }
 
-function drawDashBeam() { if (aOK('fx_dash2')) return drawDashSheet(); drawDashBeamProc(); }
-function drawDashSheet() { // approved dash sheet: 0 swirl, 1-7 streak (head on the right), 8 star, 9-14 expanding ring
-  const now = performance.now() / 1000;
+function drawDashBeam() { drawDashSheet(); }
+function drawDashSheet() { // flowing energy beam attached to Void: waving strands that stream from the body and pull back into it, then a small burst from the approved sheet
+  const now = performance.now() / 1000, low = typeof lowfx !== 'undefined' && lowfx, N = 26;
   for (let i = dfx.length - 1; i >= 0; i--) {
-    const e = dfx[i], age = now - e.t0; let f, hx;
-    if (e.live) { f = age < .025 ? 0 : Math.min(7, 1 + Math.floor((age - .025) / .135 * 7)); hx = e.x1; }
-    else { const a2 = now - (e.tEnd || e.t0); f = Math.max(Math.min(7, 7), 0); f = 8 + Math.floor(a2 / .42 * 7); if (f > 14) { dfx.splice(i, 1); continue; } hx = e.x1; }
-    if (age > 2) { dfx.splice(i, 1); continue; }
-    const af = f <= 8 ? .78 : .5, y = e.y, S = f >= 8 ? 3.8 : 5.2;
-    ctx.save(); ctx.translate(hx, y); ctx.scale(e.d < 0 ? -1 : 1, 1); aDraw(ctx, 'fx_dash2', f, -S * af, -S * .5, S, S); ctx.restore();
+    const e = dfx[i], age = now - e.t0, ea = e.live ? 0 : now - (e.tEnd || e.t0); if (age > 2 || (!e.live && ea > .45)) { dfx.splice(i, 1); continue; }
+    const d = e.d, y = e.y, head = e.x1 - d * .12, retract = e.live ? 0 : Math.min(1, ea / .3), fade = e.live ? 1 : Math.max(0, 1 - ea / .38), L = (Math.abs(e.x1 - e.x0) + .8) * (1 - retract * .9) + .2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    if (fade > 0) {
+      const tx = head - d * L, g = ctx.createLinearGradient(head, 0, tx, 0); g.addColorStop(0, 'rgba(235,252,255,' + (.85 * fade) + ')'); g.addColorStop(.35, 'rgba(94,231,255,' + (.55 * fade) + ')'); g.addColorStop(1, 'rgba(140,100,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(head, y - .42); ctx.lineTo(tx, y); ctx.lineTo(head, y + .42); ctx.closePath(); ctx.fill();
+      const S = [[0, .14, .22, '150,235,255', 1], [2.1, .18, .14, '120,200,255', .9], [4.2, .15, .14, '190,140,255', .85]];
+      for (const [ph, amp, w0, col, a0] of (low ? S.slice(0, 1) : S)) {
+        let px = head, py = y;
+        for (let k = 1; k <= N; k++) {
+          const u = k / N, x = head - d * u * L, env = Math.sin(Math.min(1, u * 1.8) * 1.5708) * (1 - u * .35), yy = y + Math.sin(u * L * 6.5 - now * 36 + ph) * amp * env, q = Math.pow(1 - u, .9);
+          ctx.globalAlpha = a0 * fade * Math.pow(1 - u, 1.1); ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = w0 * q + .006; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, yy); ctx.stroke(); px = x; py = yy;
+        }
+      }
+      if (!low) { ctx.lineWidth = .03; for (let j = 0; j < 4; j++) { const oy = (j < 2 ? -1 : 1) * (.2 + (j & 1) * .14), ln = L * (.45 + ((j * 37) % 5) / 5 * .5), sx = head - d * .25, ex = sx - d * ln, gg = ctx.createLinearGradient(sx, 0, ex, 0); gg.addColorStop(0, 'rgba(210,248,255,' + (.7 * fade) + ')'); gg.addColorStop(1, 'rgba(210,248,255,0)'); ctx.strokeStyle = gg; ctx.globalAlpha = 1; ctx.beginPath(); ctx.moveTo(sx, y + oy); ctx.lineTo(ex, y + oy); ctx.stroke(); } }
+    }
+    const rA = Math.min(1, age / .22); if (rA < 1) { ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(160,240,255,' + (.8 * (1 - rA)) + ')'; ctx.lineWidth = .07 * (1 - rA) + .01; ctx.beginPath(); ctx.ellipse(e.x0, y, .25 + rA * .7, .45 + rA * .9, 0, 0, 6.283); ctx.stroke(); }
+    if (!e.live && aOK('fx_dash2')) { const f = 8 + Math.min(6, Math.floor(ea / .42 * 7)), af = f <= 8 ? .78 : .5, S2 = 3.0; ctx.globalAlpha = .9; ctx.translate(e.x1, y); ctx.scale(d < 0 ? -1 : 1, 1); aDraw(ctx, 'fx_dash2', f, -S2 * af, -S2 * .5, S2, S2); }
+    ctx.restore();
   }
 }
 function drawDashBeamProc() { // procedural dash: a tapered energy beam that streams out of Void's own body (no second Void)
@@ -85,9 +98,11 @@ function drawDashBeamProc() { // procedural dash: a tapered energy beam that str
 }
 
 const FDH = [[139.5, 138.3], [149, 130], [160, 132.3], [161, 129.9], [160, 127.3], [153, 124.1]]; // head anchor per original fx_dash frame (stretched-face frames)
-const SC = 1.3;
-function drawDashBody(c) { // Void's own stretched dash frames (original fx_dash sheet), replaces the run pose while dashing
-  if (!aOK('fx_dash')) return false; const t = 1 - Math.max(0, dashT) / .16, f = t < .12 ? 0 : Math.min(5, 1 + Math.floor((t - .12) / .88 * 5)), h = FDH[f], im = ANIM.fx_dash.im, fw = im.naturalWidth / 4, fh = im.naturalHeight / 2;
+const SC = 1.5;
+function drawDashBody(c, an) { // Void's own stretched dash frames (original fx_dash sheet); held ~.1s past the dash so the stretch is readable
+  if (!aOK('fx_dash') || pa.dS == null || an == 'death' || an == 'respawn' || an == 'win') return false;
+  const age = performance.now() / 1000 - pa.dS; if (age > .28) return false;
+  const f = age < .02 ? 0 : age < .045 ? 1 : age < .1 ? 2 : age < .16 ? 3 : age < .22 ? 4 : 5, h = FDH[f], im = ANIM.fx_dash.im, fw = im.naturalWidth / 4, fh = im.naturalHeight / 2;
   c.drawImage(im, (f % 4) * fw, ((f / 4) | 0) * fh, fw, fh, -SC * VS * h[0] / 256, -VCY - SC * VS * h[1] / 256, SC * VS, SC * VS); return true;
 }
 function drawShield(cx, cy, t) { // bubble shield centred on Void's body: rim, rotating glints, specular, orbiting sparks, activation pulse
