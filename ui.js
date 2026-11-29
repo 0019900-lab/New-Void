@@ -91,7 +91,7 @@ addEventListener('pointermove', e => { mp.x = e.clientX; mp.y = e.clientY; mp.t 
 const menuGeo = () => ({ cx: CW * .27, cy: CH * .57, R: Math.min(CW * .19, CH * .27) });
 function menuTap(x, y) {
   const { cx, cy, R } = menuGeo(); if (Math.hypot(x - cx, y - cy) > R * 1.15) return;
-  pokes++; sq = 1; stats.pokes++; if (stats.pokes >= 10) unlock('poke'); const now = performance.now() / 1000;
+  pokes++; sq = 1; pokeT0 = performance.now() / 1000; stats.pokes++; if (stats.pokes >= 10) unlock('poke'); const now = performance.now() / 1000;
   if (pokes % 5 == 0) { spin = 1; menuBub = { t: 'طعم الإصبع... مقبول.', u: now + 2.8 }; } else menuBub = { t: pick(MQ), u: now + 2.3 };
 }
 function startPlay() { setScr('map'); try { const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { }); } catch (e) { } }
@@ -106,8 +106,8 @@ function menuRender() {
   // Void
   const glow = ctx.createRadialGradient(cx, cy, R * .3, cx, cy, R * 1.7); glow.addColorStop(0, 'rgba(120,70,255,.5)'); glow.addColorStop(1, 'rgba(120,70,255,0)'); ctx.fillStyle = glow; ctx.fillRect(cx - R * 1.8, cy - R * 1.8, R * 3.6, R * 3.6);
   const s = sq * Math.cos((1 - sq) * 14), blink = (now % 3.7) < .12 ? .82 : 1;
-  ctx.save(); ctx.translate(cx + lx * R * .12, cy + ly * R * .08 + Math.sin(now * 2) * R * .04); ctx.rotate(lx * .1 + (1 - spin) * 6.283); ctx.scale(1 + s * .3, (1 - s * .3) * blink);
-  if (sprite.complete && sprite.naturalWidth) { const w = R * 2, h = w * sprite.naturalHeight / sprite.naturalWidth; ctx.drawImage(sprite, -w / 2, -h / 2, w, h); } ctx.restore();
+  ctx.save(); ctx.translate(cx + lx * R * .12, cy + ly * R * .08 + Math.sin(now * 2) * R * .04); ctx.rotate(lx * .05); ctx.scale(1 + s * .3, (1 - s * .3) * blink);
+  if (!menuVoid(R, lx, ly, now, now - mp.t < 3) && sprite.complete && sprite.naturalWidth) { const w = R * 2, h = w * sprite.naturalHeight / sprite.naturalWidth; ctx.drawImage(sprite, -w / 2, -h / 2, w, h); } ctx.restore();
   if (menuBub) { ctx.globalAlpha = Math.min(1, (menuBub.u - now) * 3); drawBubble(menuBub.t, cx, cy - R * 1.05); ctx.globalAlpha = 1; }
   // buttons (right column)
   const w = Math.min(CW * .4, 340), x = CW * .73 - w / 2, ph = CH * .19, gap = 8, sw = (w - gap * 2) / 3, sh = CH * .12;
@@ -268,19 +268,20 @@ const AB = {
   blink: { n: 'النفق الدودي', i: '✦', col: '#e0a8ff', u: 10, key: 'bp', d: 'انتقال 5 خانات وبيعدّي الجدران' },
   djump: { n: 'قفزة مزدوجة', i: '🪽', col: '#9dffb0', passive: 1, d: 'قفزة تانية في الهوا، وبتتجدد على الأرض والحيطة' },
   glide: { n: 'الانزلاق', i: '🪂', col: '#8fd3ff', passive: 1, d: 'امسك القفز وإنت بتنزل عشان تنزل ببطء' },
-  aegis: { n: 'الحارس', i: '🧿', col: '#ffd36b', passive: 1, d: 'بيمتص أول ضربة لوحده، ويرجع كل 20 ثانية' },
+  recharge: { n: 'الشحن السريع', i: '🔋', col: '#ffe08a', passive: 1, d: 'الزمن والنفق بيشحنوا أسرع (من غير ما يحميك من أي ضربة)' },
   cling: { n: 'مخالب الحيطة', i: '🧗', col: '#ffb37a', passive: 1, d: 'انزلاق أبطأ على الحيطة ووقت أطول لقفزة الحيطة' },
   pulse: { n: 'نبضة الطرد', i: '💫', col: '#ff9ad5', passive: 1, d: 'لما عدو أو كرة تقرّب: نبضة تقتله أو ترجّعها (كل 9 ثواني)' },
   instinct: { n: 'حدس الزمن', i: '🌌', col: '#b7a6ff', passive: 1, d: 'لما الخطر يقرّب الوقت بيبطّأ لحظة (كل 10 ثواني)' },
 };
-const BOSSREW = { 5: ['djump', 'glide'], 9: ['aegis', 'cling'], 15: ['pulse', 'instinct'] };
+const BOSSREW = { 5: ['djump', 'glide'], 9: ['recharge', 'cling'], 15: ['pulse', 'instinct'] };
 const ABK = Object.keys(AB); let EQ = [], LO = [], LP = [], RW = {}, LD = null, RWD = null;
+function cleanAb() { for (const b in RW) if (!AB[RW[b]]) delete RW[b]; LP = LP.filter(k => AB[k]); LO = LO.filter(k => AB[k]); } // drops removed abilities (aegis) from old saves; boss reward gets re-offered
 const has = k => EQ.includes(k), actList = () => EQ.filter(k => !AB[k].passive);
 const poolA = i => ABK.filter(k => !AB[k].passive && AB[k].u <= i), poolP = i => BOSS.filter(b => b < i && RW[b]).map(b => RW[b]);
 const reqOf = i => Object.keys(LEVELS[i].need || {}).filter(k => AB[k].u <= i), missOf = (i, eq) => reqOf(i).filter(k => !eq.includes(k));
 const fillTo = (pref, pool, n) => { const e = pref.filter((k, j) => pool.includes(k) && pref.indexOf(k) == j).slice(0, n); for (const k of pool) if (e.length < n && !e.includes(k)) e.push(k); return e; };
-function eqFor(i) { const a = poolA(i), p = poolP(i); return (a.length <= SLOTS ? a : fillTo(LO, a, SLOTS)).concat(p.length <= PS ? p : fillTo(LP, p, PS)); }
-function recP(i) { return TOWERS.includes(i) ? ['cling', 'djump', 'glide'] : LEVELS[i].r.some(r => r[4] == 'O') ? ['glide', 'aegis', 'instinct'] : BOSS.includes(i) ? ['aegis', 'pulse', 'instinct'] : ['aegis', 'djump', 'instinct', 'pulse', 'glide', 'cling']; }
+function eqFor(i) { cleanAb(); const a = poolA(i), p = poolP(i); return (a.length <= SLOTS ? a : fillTo(LO, a, SLOTS)).concat(p.length <= PS ? p : fillTo(LP, p, PS)); }
+function recP(i) { return TOWERS.includes(i) ? ['cling', 'djump', 'glide'] : LEVELS[i].r.some(r => r[4] == 'O') ? ['glide', 'recharge', 'instinct'] : BOSS.includes(i) ? ['recharge', 'pulse', 'instinct'] : ['recharge', 'djump', 'instinct', 'pulse', 'glide', 'cling']; }
 function autoEq(i) { // best 3 actives: all requirements first, then what you already had; passives by usefulness for this level
   const pool = poolA(i), n = Math.min(SLOTS, pool.length), need = reqOf(i), R = ['shield', 'time', 'dash', 'blink']; let best = [], bs = -1;
   const go = (st, cur) => { if (cur.length == n) { const sc = need.filter(k => cur.includes(k)).length * 100 + cur.filter(k => LO.includes(k)).length * 5 + cur.filter(k => R.includes(k)).length; if (sc > bs) { bs = sc; best = cur.slice(); } return; } for (let j = st; j < pool.length; j++) { cur.push(pool[j]); go(j + 1, cur); cur.pop(); } }; go(0, []);
@@ -288,7 +289,7 @@ function autoEq(i) { // best 3 actives: all requirements first, then what you al
   return { a: best.sort((x, y) => (LO.indexOf(x) + 99 * !LO.includes(x)) - (LO.indexOf(y) + 99 * !LO.includes(y))), p };
 }
 function auditLevels() { LEVELS.forEach((L, i) => { const k = Object.keys(L.need || {}); if (k.length > SLOTS) console.warn('LEVEL', i, 'needs', k.length, 'actives:', k); k.forEach(a => { if (AB[a].u > i) console.warn('LEVEL', i, 'needs locked ability', a); }); }); } // dev check: every level must be solvable with the 3 core slots
-function pendingReward(i) { return BOSS.find(b => b < i && prog[b] && !RW[b]); }
+function pendingReward(i) { cleanAb(); return BOSS.find(b => b < i && prog[b] && !RW[b]); }
 function enterLevel(i) {
   const b = pendingReward(i); if (b !== undefined) { openReward(b, () => enterLevel(i)); return; }
   if (poolA(i).length <= SLOTS && poolP(i).length <= PS) { load(i); return; }
@@ -364,7 +365,7 @@ function ring(b, r, fr, col, on, ic, size) { ctx.beginPath(); ctx.arc(b.x, b.y, 
 function drawBtns() {
   const st = { dash: [canDash ? Math.max(0, Math.min(1, 1 - dashCD / .35)) : 0, dashT > 0, canDash && dashCD <= 0], shield: [shieldT > 0 ? shieldT / 4 : shieldCD > 0 ? 1 - shieldCD / 6 : 1, shieldT > 0, shieldCD <= 0 && shieldT <= 0], time: [timeT > 0 ? timeT / 3 : timeCD > 0 ? 1 - timeCD / 8 : 1, timeT > 0, timeCD <= 0 && timeT <= 0], blink: [blinkCD > 0 ? 1 - blinkCD / 1.2 : 1, false, blinkCD <= 0] };
   actList().forEach((id, k) => { const [fr, act, rdy] = st[id], b = BP(k), f = btnFlash[k] = Math.max(0, btnFlash[k] - .08); if (f > 0) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (1 + f * .12), 0, 6.283); ctx.fillStyle = 'rgba(150,120,255,.55)'; ctx.fill(); } ring(b, b.r, fr, act ? '#fff' : AB[id].col, rdy || act, AB[id].i, b.r * .95); });
-  const m = Math.max(10, CW * .016), pr = Math.max(32, T * 1.05) * .52, rc = pr * .85, pst = { djump: [dj ? 0 : 1, !dj], glide: [1, 1], cling: [1, 1], aegis: [gCD > 0 ? 1 - gCD / 20 : 1, gCD <= 0], pulse: [pCD > 0 ? 1 - pCD / 9 : 1, pCD <= 0], instinct: [iCD > 0 ? 1 - iCD / 10 : 1, iCD <= 0 && slowT <= 0] };
+  const m = Math.max(10, CW * .016), pr = Math.max(32, T * 1.05) * .52, rc = pr * .85, pst = { djump: [dj ? 0 : 1, !dj], glide: [1, 1], cling: [1, 1], recharge: [1, 1], pulse: [pCD > 0 ? 1 - pCD / 9 : 1, pCD <= 0], instinct: [iCD > 0 ? 1 - iCD / 10 : 1, iCD <= 0 && slowT <= 0] };
   EQ.filter(k => AB[k].passive).forEach((id, q) => { const b = { x: CW - m - pr, y: m + pr * 2 + 12 + rc + q * (rc * 2 + 8) }, [fr, on] = pst[id]; ring(b, rc, fr, AB[id].col, on, AB[id].i, rc * 1); });
 }
 
