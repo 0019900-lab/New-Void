@@ -1,8 +1,8 @@
 'use strict';
 /* VOID - sprite animation layer (approved 16-frame sheets in anim/*.webp, 4x4 grid of 256px frames; fx sheets are 4x2 / 8 frames).
    paPick(p) chooses the right animation + frame for the player; menuVoid() draws the menu Void (idle variants / eyes follow the finger / poke). */
-const ANIM = {}, afx = [], pa = { wasOn: true, fall: 0, land: -9, take: -9, sp0: -9, win0: -9, dOn: false, rd: 0 };
-let pokeT0 = -9; const ANIM_ERR = [], VS = 2.6; // VS = drawn size of Void in tiles (hitbox unchanged)
+const ANIM = {}, afx = [], dfx = [], pa = { wasOn: true, fall: 0, land: -9, take: -9, sp0: -9, win0: -9, dOn: false, rd: 0 };
+let pokeT0 = -9; const ANIM_ERR = [], VS = 1.8, VCY = VS * .42 - .06, WALL_SHIFT = .4 - .3 * VS; // VS = drawn size of Void in tiles (hitbox unchanged); VCY = body-centre height above the feet; WALL_SHIFT = body offset so the cling pose touches the wall
 const META = {"ac":[126.13090643935979,133.85718235382586],"s":{"idle":{"k":1.0,"c":[[126.0,133.8],[126.0,133.8],[126.1,133.9],[126.2,133.8],[126.0,133.9],[126.1,133.9],[126.1,133.9],[126.2,133.9],[126.1,134.0],[126.1,133.9],[126.1,133.9],[126.1,133.9],[126.2,133.2],[126.8,133.4],[126.1,133.5],[126.2,133.5]]},"idle_alt":{"k":0.964,"c":[[125.2,131.4],[125.1,131.3],[125.1,131.3],[125.0,131.3],[125.2,131.1],[125.1,131.1],[125.1,131.3],[125.1,131.1],[125.1,131.2],[125.1,131.3],[125.1,131.3],[125.1,131.3],[125.2,131.1],[125.2,131.2],[125.1,131.0],[125.1,131.0]]},"look":{"k":1.0,"c":[[126.6,134.9],[126.4,134.7],[127.1,131.2],[126.0,134.9],[125.4,134.8],[126.4,135.3],[126.7,134.9],[126.1,135.1],[126.6,134.8],[126.5,134.6],[126.8,134.6],[126.2,134.6],[126.6,134.1],[126.5,134.2],[126.7,134.4],[126.1,134.3]]},"run":{"k":1.086,"c":[[132.6,131.8],[131.8,132.5],[130.9,133.3],[130.6,133.5],[130.8,133.4],[130.9,133.3],[130.7,133.5],[132.2,132.8],[134.5,133.8],[134.1,134.0],[134.3,133.9],[131.0,133.1],[131.3,133.5],[131.3,133.3],[131.2,133.2],[132.8,131.5]]},"wall":{"k":0.941,"c":[[133.5,130.4],[133.1,127.9],[132.8,127.9],[137.5,126.5],[136.8,127.8],[137.7,124.7],[136.7,126.3],[138.7,125.2],[138.1,125.0],[138.1,125.7],[139.0,125.5],[139.7,125.1],[138.6,124.9],[131.2,130.2],[130.8,129.7],[131.1,129.3]]},"jump":{"k":1.049,"c":null}}}; // per-frame centroid + per-sheet scale: keeps Void the same size/position across animations and removes frame jitter
 
 (function () {
@@ -23,13 +23,14 @@ function paPick(p) {
   if (pa.wasOn && !on && p.vy < 0) pa.take = now;
   if (!on) pa.fall = Math.max(pa.fall, p.vy); else { if (!pa.wasOn && pa.fall > 5) pa.land = now; pa.fall = 0; }
   pa.wasOn = on;
-  if (dashT > 0 && !pa.dOn) { pa.dOn = true; afx.push({ k: 'fx_dash', x: p.x + .4, y: p.y + .4, d: dashDir || 1, t0: now, dur: .6, s: 4.6, follow: 1 }); } else if (dashT <= 0) pa.dOn = false;
+  if (dashT > 0 && !pa.dOn) { pa.dOn = true; dfx.push({ x0: p.x + .4, x1: p.x + .4, y: p.y + .45, d: dashDir || 1, t0: now, live: true }); } else if (dashT <= 0) { pa.dOn = false; for (const e of dfx) e.live = false; }
+  for (const e of dfx) if (e.live) e.x1 = p.x + .4;
   if (state == 'dead') return ['death', Math.min(15, Math.floor((1 - deadT / .8) * 16))];
   if (state == 'win') { if (now - pa.win0 > 5) pa.win0 = now; return ['win', Math.min(15, Math.floor((now - pa.win0) / 1.5 * 16))]; } pa.win0 = -9;
-  if (pa.sp0 !== pa.spSeen) { pa.spSeen = pa.sp0; afx.push({ k: 'fx_rift', x: p.x + .4, y: p.y + .3, d: 0, t0: now, dur: .65, s: 3.4 }); }
+  if (pa.sp0 !== pa.spSeen) { pa.spSeen = pa.sp0; afx.push({ k: 'fx_rift', x: p.x + .4, y: p.y + .3, d: 0, t0: now, dur: .65, s: 3.4 * VS / 2.6 }); }
   if (dashT > 0) { const dt = Math.min(.05, now - (pa.dl || now)); pa.dl = now; pa.rp = (pa.rp || 0) + dt * 26; return ['run', Math.floor(pa.rp) % 16]; } pa.dl = 0;
   if (now - pa.sp0 < .7) return ['respawn', Math.min(15, Math.floor((now - pa.sp0) / .7 * 16))];
-  if (!on && wt > 0 && p.vy > .5) return ['wall', WALLF[Math.floor(now * 12) % WALLF.length], wdir > 0 ? -1 : 1];
+  if (!on && wt > 0 && p.vy > .5) return ['wall', WALLF[Math.floor(now * 12) % WALLF.length], wdir > 0 ? 1 : -1]; // sheet has the sparks on the right = wall on the right
   if (!on) {
     if (now - pa.take < .09) return ['jump', 2];
     const v = p.vy; return ['jump', v < -12 ? 3 : v < -6 ? 4 : v < -1.5 ? 5 : v < 1.5 ? 6 : v < 7 ? 8 : v < 13 ? 9 : 10];
@@ -37,7 +38,7 @@ function paPick(p) {
   if (now - pa.land < .3) return ['jump', 11 + Math.min(4, Math.floor((now - pa.land) / .3 * 5))];
   if (Math.abs(p.vx) > .8) { const dt = Math.min(.05, now - (pa.rl || now)); pa.rl = now; pa.rp = (pa.rp || 0) + dt * (10 + Math.abs(p.vx) / VMAX * 12); return ['run', Math.floor(pa.rp) % 16]; } pa.rl = 0;
   const f = now * 12, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; // idle with an occasional alt / look-around cycle
-  return [v == 0 ? 'idle_alt' : v == 1 ? 'look' : 'idle', Math.floor(f) % 16];
+  return [v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16];
 }
 function drawFx() { // one-shot effects (dash streak, wormhole rift) in world space
   const now = performance.now() / 1000;
@@ -52,5 +53,21 @@ function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
   if (fingerNear && aOK('body') && aOK('eyes') && aOK('ring')) { // eyes follow the finger
     aDraw(ctx, 'body', 0, x, x, w, w); ctx.save(); ctx.translate(lx * R * .13, ly * R * .09); aDraw(ctx, 'eyes', 0, x, x, w, w); ctx.restore(); return aDraw(ctx, 'ring', 0, x, x, w, w);
   }
-  const f = now * 12, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; return aDraw(ctx, v == 0 ? 'idle_alt' : v == 1 ? 'look' : 'idle', Math.floor(f) % 16, x, x, w, w);
+  const f = now * 12, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; return aDraw(ctx, v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16, x, x, w, w);
+}
+
+function drawDashBeam() { // procedural dash: a tapered energy beam that streams out of Void's own body (no second Void)
+  const now = performance.now() / 1000, low = typeof lowfx !== 'undefined' && lowfx, LIFE = .42;
+  for (let i = dfx.length - 1; i >= 0; i--) {
+    const e = dfx[i], age = now - e.t0; if ((!e.live && age > LIFE) || age > 2) { dfx.splice(i, 1); continue; }
+    const k = e.live ? 1 : Math.max(0, 1 - (age - .1) / (LIFE - .1)), d = e.d, head = e.x1 - d * .15, tail = e.x0 - d * .9, y = e.y, th = .9 * (.5 + .5 * k);
+    if (k <= 0) continue;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(head, 0, tail, 0); g.addColorStop(0, 'rgba(235,252,255,' + (1 * k) + ')'); g.addColorStop(.3, 'rgba(94,231,255,' + (.8 * k) + ')'); g.addColorStop(.75, 'rgba(150,100,255,' + (.22 * k) + ')'); g.addColorStop(1, 'rgba(150,100,255,0)');
+    if (!low) { ctx.globalAlpha = .35; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(head, y - th * .95); ctx.lineTo(tail, y); ctx.lineTo(head, y + th * .95); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(head, y - th / 2); ctx.lineTo(tail, y - .02); ctx.lineTo(tail, y + .02); ctx.lineTo(head, y + th / 2); ctx.closePath(); ctx.fill();
+    if (!low) { ctx.lineWidth = .035; for (let j = 0; j < 5; j++) { const oy = (j - 2) * .17 + Math.sin(e.t0 * 50 + j * 2.3) * .03, ln = .5 + ((j * 37) % 5) / 5 * .5; ctx.strokeStyle = (j & 1) ? 'rgba(190,245,255,' + (.7 * k) + ')' : 'rgba(170,130,255,' + (.6 * k) + ')'; ctx.beginPath(); ctx.moveTo(head - d * .1, y + oy); ctx.lineTo(head - d * (Math.abs(e.x1 - e.x0) + .9) * ln, y + oy); ctx.stroke(); } }
+    const rA = Math.min(1, age / .22); if (rA < 1) { ctx.strokeStyle = 'rgba(160,240,255,' + (.8 * (1 - rA)) + ')'; ctx.lineWidth = .07 * (1 - rA) + .01; ctx.beginPath(); ctx.ellipse(e.x0, y, .25 + rA * .7, .45 + rA * .9, 0, 0, 6.283); ctx.stroke(); }
+    ctx.restore();
+  }
 }
