@@ -41,14 +41,38 @@ const PAT = {
   well: x => [[x + 2, 10, 4, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O']],
   gauntlet2: x => [[x + 2, 9, 1, 1, 'e'], [x + 7, 9, 1, 1, 'e'], [x + 10, 9, 2, 1, '^'], [x + 15, 9, 1, 1, 'k'], [x + 19, 9, 1, 1, 'e']],
   sawrun2: x => [[x, 9, 1, 1, 'T'], [x + 2, 1, 19, 2, '#'], [x + 4, 9, 1, 1, 'q'], [x + 7, 9, 1, 1, 'q'], [x + 10, 9, 1, 1, 'q'], [x + 13, 9, 1, 1, 'q'], [x + 16, 9, 1, 1, 'q'], [x + 19, 9, 1, 1, 'q']],
+  hopstones: x => [[x + 1, 10, 11, 1, '^'], [x + 2, 8, 2, 1, '#'], [x + 5, 7, 2, 1, '#'], [x + 8, 8, 2, 1, '#']],
+  lowceil: x => [[x + 1, 6, 9, 1, '#'], [x + 3, 9, 2, 1, '^'], [x + 7, 9, 1, 1, '^']],
+  bridge: x => [[x + 1, 10, 11, 1, '^'], [x + 2, 8, 3, 1, '#'], [x + 6, 8, 4, 1, '#'], [x + 7, 7, 1, 1, '^']],
+  pillars: x => [[x + 2, 8, 1, 2, '#'], [x + 5, 7, 1, 3, '#'], [x + 8, 8, 1, 2, '#'], [x + 3, 9, 2, 1, '^'], [x + 6, 9, 2, 1, '^']],
+  dashtower: x => [[x, 9, 1, 1, 'D'], [x + 2, 10, 8, 1, '^'], [x + 5, 8, 2, 1, '#']],
+  skirmish: x => [[x + 2, 9, 1, 1, 'k'], [x + 6, 9, 1, 1, '^'], [x + 10, 9, 1, 1, 'e']],
+  duelguard: x => [[x + 1, 9, 1, 1, 'k'], [x + 5, 9, 1, 1, 'e'], [x + 9, 9, 2, 1, '^'], [x + 13, 9, 1, 1, 'k']],
+  sawrun3: x => [[x, 9, 1, 1, 'T'], [x + 2, 1, 15, 2, '#'], [x + 4, 9, 1, 1, 'q'], [x + 8, 9, 1, 1, 'q'], [x + 12, 9, 1, 1, 'q']],
+  shieldwalk2: x => [[x, 9, 1, 1, 'H'], [x + 3, 9, 11, 1, '^'], [x + 2, 6, 14, 1, '#']],
+  shieldwalk3: x => [[x, 9, 1, 1, 'H'], [x + 3, 9, 5, 1, '^'], [x + 9, 9, 5, 1, '^'], [x + 2, 6, 14, 1, '#']],
+  blinkdouble: x => [[x, 9, 1, 1, 'W'], [x + 4, 1, 2, 9, '#'], [x + 9, 1, 2, 9, '#']],
+  well2: x => [[x + 2, 10, 3, 1, '^'], [x + 9, 10, 3, 1, '^'], [x + 5, 10, 4, 1, '#'], [x + 7, 8, 1, 1, 'O']],
+  well3: x => [[x + 2, 10, 4, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O'], [x + 3, 8, 1, 1, '#']],
   cp: x => [[x + 2, 9, 1, 1, 'C']],
 };
-const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 14, wall: 10, bounce: 10, dashchain: 24, patrol: 14, guard: 14, starpair: 14, cometzone: 14, gauntlet: 16, shieldwalk: 14, sawrun: 16, blinkwall: 12, blinkpit: 15, blinkmaze: 18, lift: 12, well: 14, gauntlet2: 23, sawrun2: 22, cp: 6 };
+const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 14, wall: 10, bounce: 10, dashchain: 24, patrol: 14, guard: 14, starpair: 14, cometzone: 14, gauntlet: 16, shieldwalk: 14, sawrun: 16, blinkwall: 12, blinkpit: 15, blinkmaze: 18, lift: 12, well: 14, gauntlet2: 23, sawrun2: 22, hopstones: 13, lowceil: 11, bridge: 13, pillars: 12, dashtower: 13, skirmish: 14, duelguard: 16, sawrun3: 18, shieldwalk2: 17, shieldwalk3: 17, blinkdouble: 15, well2: 14, well3: 14, cp: 6 };
 // Variants: a piece that repeats inside one level is drawn with a different shape each time (same designed solution, so PNEED is unchanged). VAR = how many shapes a piece has.
 const VAR = { spikes: 3, pit: 2, stairs: 3, field: 2, dashgap: 2, crumble: 2, wall: 2 };
-function runway(n, seq, par) {
-  let x = 6; const seen = {}; const r = [[2, 9, 1, 1, 'S']];
-  let lc = 0; seq.forEach((k, i) => { if (k == 'cp' && (x - lc < 38 || seq.slice(i + 1).reduce((a, q) => a + PW[q], 0) < 26)) return; if (k == 'cp') lc = x; const c = seen[k] = (seen[k] || 0) + 1, nv = VAR[k] || 1, v = nv > 1 ? ((c - 1) + Math.floor((c - 1) / nv)) % nv : 0; r.push(...PAT[k](x, v)); x += PW[k]; });
+// Anti-repetition: a piece that would repeat inside a level is swapped for an unused 'sibling' of the same kind (same required ability), so a level keeps meeting new things.
+const GRP = [['spikes', 'pit', 'stairs', 'field', 'hopstones', 'lowceil'], ['crumble', 'wall', 'bounce', 'bridge', 'pillars'], ['dashgap', 'dashchain', 'dashtower'], ['patrol', 'guard', 'starpair', 'cometzone', 'gauntlet', 'skirmish', 'duelguard'], ['sawrun', 'sawrun2', 'sawrun3'], ['shieldwalk', 'shieldwalk2', 'shieldwalk3'], ['blinkwall', 'blinkpit', 'blinkmaze', 'blinkdouble'], ['well', 'well2', 'well3']], GOF = {}; GRP.forEach(g => g.forEach(k => GOF[k] = g));
+const MIRROR = ['well', 'well2', 'well3']; // symmetric pieces: every other copy is flipped left-right
+function diversify(seq) {
+  const used = {}, hist = [], out = [];
+  seq.forEach((k0, i) => {
+    let k = k0; if (k0 != 'cp') { const g = GOF[k0]; if (g && (used[k0] || 0) >= 1) { const c = g.filter(q => q != k0 && q != hist[hist.length - 1] && q != hist[hist.length - 2]).sort((a, b) => ((used[a] || 0) - (used[b] || 0)) || (((g.indexOf(a) + i) % g.length) - ((g.indexOf(b) + i) % g.length)))[0]; if (c && (used[c] || 0) < used[k0]) k = c; } used[k] = (used[k] || 0) + 1; hist.push(k); }
+    out.push(k);
+  });
+  return out;
+}
+function runway(n, seq0, par) {
+  const seq = diversify(seq0); let x = 6; const seen = {}; const r = [[2, 9, 1, 1, 'S']];
+  let lc = 0; seq.forEach((k, i) => { if (k == 'cp' && (x - lc < 38 || seq.slice(i + 1).reduce((a, q) => a + PW[q], 0) < 26)) return; if (k == 'cp') lc = x; const c = seen[k] = (seen[k] || 0) + 1, nv = VAR[k] || 1, v = nv > 1 ? ((c - 1) + Math.floor((c - 1) / nv)) % nv : 0; let rc = PAT[k](x, v); if (MIRROR.includes(k) && c % 2 == 0) rc = rc.map(q => [x + PW[k] - (q[0] - x) - q[2], q[1], q[2], q[3], q[4]]); r.push(...rc); x += PW[k]; });
   r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par, need: needOf(seq), seq };
 }
 function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges, n3 (odd) glass+bounce stages
@@ -62,7 +86,7 @@ function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges,
   r.push([3, y0 - 1, 1, 1, 'C'], [1, y0 + 2, 1, 1, 'B']); // one checkpoint after the spike floors, one before the glass section (never back-to-back)
   return { n: name, w: 6, h: H, r, par };
 }
-const PNEED = { dashgap: ['dash', 'فجوات واسعة'], dashchain: ['dash', 'سلسلة فجوات'], patrol: ['dash', 'أعداء'], guard: ['dash', 'حرّاس'], starpair: ['dash', 'أعداء'], cometzone: ['dash', 'مذنّبات'], gauntlet: ['dash', 'أعداء'], gauntlet2: ['dash', 'أعداء'], sawrun2: ['time', 'مناشير'], shieldwalk: ['shield', 'ممر أشواك بسقف'], sawrun: ['time', 'مناشير'], blinkwall: ['blink', 'جدار سميك'], blinkmaze: ['blink', 'جدران متاهة'], blinkpit: ['blink', 'حفرة عريضة'] };
+const PNEED = { dashgap: ['dash', 'فجوات واسعة'], dashchain: ['dash', 'سلسلة فجوات'], patrol: ['dash', 'أعداء'], guard: ['dash', 'حرّاس'], starpair: ['dash', 'أعداء'], cometzone: ['dash', 'مذنّبات'], gauntlet: ['dash', 'أعداء'], gauntlet2: ['dash', 'أعداء'], sawrun2: ['time', 'مناشير'], shieldwalk: ['shield', 'ممر أشواك بسقف'], sawrun: ['time', 'مناشير'], blinkwall: ['blink', 'جدار سميك'], blinkmaze: ['blink', 'جدران متاهة'], blinkpit: ['blink', 'حفرة عريضة'], skirmish: ['dash', 'أعداء'], duelguard: ['dash', 'أعداء'], dashtower: ['dash', 'فجوات واسعة'], sawrun3: ['time', 'مناشير'], shieldwalk2: ['shield', 'ممر أشواك بسقف'], shieldwalk3: ['shield', 'ممر أشواك بسقف'], blinkdouble: ['blink', 'جدران متتالية'] };
 // strict: every pattern has ONE designed solution among the 4 core actives. A level's need = union of them (must be <= 3, checked by auditLevels in ui.js). Passives are never required.
 const needOf = seq => { const o = {}; for (const k of seq) { const g = PNEED[k]; if (!g) continue; const l = o[g[0]] = o[g[0]] || []; if (!l.includes(g[1])) l.push(g[1]); } return o; };
 const LEVELS = [
@@ -164,7 +188,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 const S = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || '#bcg'.includes(G[y][x]); };
 const Sw = (x, y) => S(x, y) && !(G[Math.floor(y)] && G[Math.floor(y)][Math.floor(x)] == 'g');
 const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
-function burst(x, y, n, col, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = (.3 + Math.random()) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .5 + Math.random() * .5, c: col, s: .06 + Math.random() * .12 }); } }
+function burst(x, y, n, col, sp) { n = Math.max(2, Math.round(n * .6)); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = (.3 + Math.random()) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .5 + Math.random() * .5, c: col, s: .035 + Math.random() * .065 }); } }
 function die(force) {
   if (state != 'play') return;
   if (!force && (shieldT > 0 || inv > 0)) { if (shieldT > 0) { shieldT = 0; shieldCD = 6; inv = 1; burst(P.x + .4, P.y + .4, 24, '#7fe9ff', 9); shake = .15; chat('shield', .35, 2.4, 10); } return; }
@@ -204,7 +228,7 @@ function update(dt) {
   for (let i = parts.length - 1; i >= 0; i--) if (parts[i].l <= 0) parts.splice(i, 1);
   if (state == 'dead') { if ((deadT -= dt) <= 0) spawn(); return; }
   if (state == 'win') { if (boss && boss.dead) { try { bossFx(dt); } catch (er) { console.error(er); if (!boss.boom) { boss.boom = 1; boss.gone = 1; flash = 1; } } if (!boss.boom) winT = Math.max(winT, .8); } if (flash > 0) flash -= dt * 1.4; if ((winT -= dt) <= 0) endLevel(); return; }
-  runT += dt; const p = P; if ((frameN++ % 3) == 0) cur.push([p.x, p.y, p.face]);
+  runT += dt; const p = P; if ((frameN++ % 2) == 0) cur.push([p.x, p.y, p.face, pa.cur ? pa.cur[0] : 'idle', pa.cur ? pa.cur[1] : 0, pa.cur && pa.cur[2] || 0, (dashT > 0 ? 1 : 0) | (shieldT > 0 ? 2 : 0) | (timeT > 0 ? 4 : 0) | (mh ? 8 : 0)]);
   const ax = inp.sax || kbAx(); if (ax) p.face = Math.sign(ax);
   if (inp.jp) { jb = BUFFER; inp.jp = false; } else jb -= dt;
 
@@ -338,7 +362,7 @@ function render() {
   drawDashBeam();
   if (scr == 'game') {
     const p = P, cx = p.x + p.w / 2, cyy = p.y + .8 - VCY, glow = ctx.createRadialGradient(cx, cyy, .1, cx, cyy, .95); glow.addColorStop(0, 'rgba(110,70,255,.28)'); glow.addColorStop(1, 'rgba(110,70,255,0)'); if (!lowfx && state != 'dead') { ctx.fillStyle = glow; ctx.fillRect(cx - .95, cyy - .95, 1.9, 1.9); }
-    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .12); const [an, af, fl] = paPick(p); pa.cur = [an, af]; let lk = null; if ((an == 'idle' || an == 'idle_alt') && state == 'play' && aOK('body') && aOK('eyes') && aOK('ring')) { lk = lookTarget(p); if (lk && Math.abs(lk.x) > .6) p.face = lk.x < 0 ? -1 : 1; } const big = 1, sq = an == 'run' || an == 'idle' || an == 'idle_alt' || an == 'look' ? 0 : .5;
+    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .12); const [an, af, fl] = paPick(p); pa.cur = [an, af, fl]; let lk = null; if ((an == 'idle' || an == 'idle_alt') && state == 'play' && aOK('body') && aOK('eyes') && aOK('ring')) { lk = lookTarget(p); if (lk && Math.abs(lk.x) > .6) p.face = lk.x < 0 ? -1 : 1; } const big = 1, sq = an == 'run' || an == 'idle' || an == 'idle_alt' || an == 'look' ? 0 : .5;
     let rs = 1; if (an == 'respawn') { const t = Math.min(1, pa.rsT || 0), c1 = 1.7, e = 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); rs = .55 + .45 * e; ctx.globalAlpha = Math.min(1, t * 3.5); }
     let tsx = 1, tsy = 1; const ta = performance.now() / 1000 - (pa.tp0 || -9); if (ta < .34 && state == 'play') { if (ta < .05) ctx.globalAlpha = 0; else { const u = Math.min(1, (ta - .05) / .26), k = Math.pow(1 - u, 2.2), wob = Math.sin(u * 14) * .08 * (1 - u); tsx = 1 + 1.1 * k + wob; tsy = 1 - .55 * k - wob; ctx.globalAlpha = Math.min(1, (ta - .05) / .05); } }
     ctx.scale((1 + (p.sx - 1) * sq) * p.face * big * rs * tsx, (1 + (p.sy - 1) * sq) * big * rs * tsy); if (fl) ctx.scale(fl * p.face, 1); if (an == 'wall') ctx.translate(WALL_SHIFT, 0);

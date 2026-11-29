@@ -34,8 +34,8 @@ const nowMs = () => performance.now();
 const voiceBusy = () => !va.ended && !va.paused && !va.error && va.src && va.src.indexOf('voice/') > -1;
 const talkBusy = () => voiceBusy() || !!(bub && bub.d > 0) || nowMs() < gapUntil;
 const TK = () => [.6, 1, 1.5][opts.tk == null ? 1 : opts.tk];
-function playVoice(t, d, id) { const show = () => { if (!bub && opts.talk != 2) bub = { t, d }; }; /* text appears only if the audio really failed (missing file / blocked) */ try { va.onerror = show; va.volume = 1; va.src = 'voice/' + id + '.mp3'; const pr = va.play(); if (pr && pr.catch) pr.catch(show); } catch (e) { show(); } }
-function begin(t, d, id, force) { lastChat = nowMs(); if (!force && opts.talk == 1 && opts.snd && id) playVoice(t, d, id); else bub = { t, d }; }
+function playVoice(t, d, id) { const show = () => { }; /* voice-over mode never shows a bubble, even if the file is missing or blocked */ try { va.onerror = show; va.volume = 1; va.src = 'voice/' + id + '.mp3'; const pr = va.play(); if (pr && pr.catch) pr.catch(show); } catch (e) { show(); } }
+function begin(t, d, id, force) { lastChat = nowMs(); if (opts.talk == 1) { if (opts.snd && id) playVoice(t, d, id); return; } bub = { t, d }; } // voice-over = audio only, never a bubble
 function say(t, d = 2.6, force, hi) {
   if (!force && opts.talk == 2) return;
   if (force && opts.talk == 1) { toastQ.push(['n', t, '', 'ℹ️ تنبيه']); return; } // system hints never show as a bubble while voice-over is selected
@@ -71,7 +71,7 @@ function drawBubble(text, x, y) {
   ctx.beginPath(); ctx.moveTo(tx - 9, by + h - 1); ctx.lineTo(tx, by + h + f * .8); ctx.lineTo(tx + 9, by + h - 1); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ls.forEach((l, i) => ctx.fillText(l, bx + w / 2, by + f * .45 + (i + .5) * f * 1.35));
 }
-function renderTalk() { if (!bub) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = Math.min(1, bub.d * 4); drawBubble(bub.t, (P.x + .4 - cam.x) * T, (P.y - .9 - cam.y) * T); ctx.globalAlpha = 1; }
+function renderTalk() { if (!bub || opts.talk == 1) return; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = Math.min(1, bub.d * 4); drawBubble(bub.t, (P.x + .4 - cam.x) * T, (P.y - .9 - cam.y) * T); ctx.globalAlpha = 1; }
 
 // ---------- Story: 3-panel comic before each level (the last entry is the ending, shown after the final boss) ----------
 const cm = (a, b, c, s = [1, 1, 1]) => [a, b, c].map((p, i) => ({ e: p[0], c: p[1], s: s[i] }));

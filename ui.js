@@ -209,21 +209,31 @@ function resultRender() {
   const w = Math.min(CW * .25, 240), h = CH * .12, y = CH * .8;
   uiBtn(CW / 2 - w * 1.6, y, w, h, 'المراحل', () => setScr('map')); uiBtn(CW / 2 - w / 2, y, w, h, 'إعادة', () => load(res.i)); if (res.i + 1 < LEVELS.length) uiBtn(CW / 2 + w * .6, y, w, h, 'التالية ▶', () => enterLevel(res.i + 1), { primary: 1 });
 }
-function replayRender() {
+function replayRender() { // every attempt replays in real time (30 Hz samples, interpolated) with Void's real animation frames; abilities show as the same translucent ghosts
   const now = performance.now() / 1000, dt = Math.min(.1, now - (rp.l || now)); rp.l = now; rp.t += dt;
-  const len = a => a.n + a.s.length, fr = (a, ix) => { ix = Math.min(ix, len(a) - 1); return ix < a.n ? route[ix] : a.s[ix - a.n]; };
-  const win = attempts[attempts.length - 1], spd = Math.max(1, len(win) / 20 / 22), ix = Math.floor(rp.t * spd * 20), asp = sprite.naturalHeight / sprite.naturalWidth;
+  const len = a => a.n + a.s.length, at = (a, i) => { i = Math.max(0, Math.min(i, len(a) - 1)); return i < a.n ? route[i] : a.s[i - a.n]; };
+  const win = attempts[attempts.length - 1], RT = 30, gi = rp.t * RT, i0 = Math.floor(gi), fr = gi - i0, ix = i0;
+  const pos = a => { const p = at(a, i0), q = at(a, i0 + 1); if (!p) return null; if (!q || q === p || q[2] != p[2] || Math.abs(q[0] - p[0]) > 3) return p; return [p[0] + (q[0] - p[0]) * fr, p[1] + (q[1] - p[1]) * fr, p[2], p[3], p[4], p[5], p[6]]; };
   ctx.setTransform(DPR * T, 0, 0, DPR * T, -cam.x * T * DPR, -cam.y * T * DPR);
   attempts.forEach((a, k) => {
-    if (!len(a)) return; const g = fr(a, ix), isW = k == attempts.length - 1;
-    if (!isW) { const ge = fr(a, len(a) - 1); ctx.strokeStyle = 'rgba(255,120,170,.9)'; ctx.lineWidth = .09; ctx.beginPath(); ctx.moveTo(ge[0] + .1, ge[1] + .1); ctx.lineTo(ge[0] + .7, ge[1] + .7); ctx.moveTo(ge[0] + .7, ge[1] + .1); ctx.lineTo(ge[0] + .1, ge[1] + .7); ctx.stroke(); if (ix >= len(a) - 1) return; }
-    ctx.globalAlpha = isW ? 1 : .28; ctx.drawImage(sprite, g[0] + .4 - .75, g[1] + .8 - 1.5 + .12, 1.5, 1.5 * asp);
+    if (!len(a)) return; const g = pos(a), isW = k == attempts.length - 1;
+    if (!isW) { const ge = at(a, len(a) - 1); ctx.strokeStyle = 'rgba(255,120,170,.9)'; ctx.lineWidth = .09; ctx.beginPath(); ctx.moveTo(ge[0] + .1, ge[1] + .1); ctx.lineTo(ge[0] + .7, ge[1] + .7); ctx.moveTo(ge[0] + .7, ge[1] + .1); ctx.lineTo(ge[0] + .1, ge[1] + .7); ctx.stroke(); if (ix >= len(a) - 1) return; }
+    const al = isW ? 1 : .28, fx = g[6] | 0, cx = g[0] + P.w / 2, cy = g[1] + P.h - VCY, face = g[2] || 1, tt = now;
+    ctx.save(); ctx.globalAlpha = al; ctx.globalCompositeOperation = 'lighter';
+    if (fx & 4) { ctx.strokeStyle = 'rgba(183,156,255,.8)'; ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(cx, cy, 1.05 + Math.sin(tt * 4) * .04, 0, 6.283); ctx.stroke(); }
+    if (fx & 2) { const R = 1.0, gr = ctx.createRadialGradient(cx, cy, R * .3, cx, cy, R); gr.addColorStop(0, 'rgba(127,233,255,0)'); gr.addColorStop(.9, 'rgba(127,233,255,.4)'); gr.addColorStop(1, 'rgba(215,250,255,.8)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.283); ctx.fill(); }
+    if (fx & 1) { const L = 2.2, tx = cx - face * L, gg = ctx.createLinearGradient(cx, 0, tx, 0); gg.addColorStop(0, 'rgba(235,252,255,.9)'); gg.addColorStop(.35, 'rgba(94,231,255,.55)'); gg.addColorStop(1, 'rgba(140,100,255,0)'); ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(cx, cy - .4); ctx.lineTo(tx, cy); ctx.lineTo(cx, cy + .4); ctx.closePath(); ctx.fill(); }
+    if (fx & 8) { const gr = ctx.createRadialGradient(cx + face * 1.5, cy, 0, cx + face * 1.5, cy, .8); gr.addColorStop(0, 'rgba(10,0,30,.9)'); gr.addColorStop(.6, 'rgba(197,140,255,.5)'); gr.addColorStop(1, 'rgba(197,140,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx + face * 1.5, cy, .8, 0, 6.283); ctx.fill(); }
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = al; ctx.translate(cx, g[1] + P.h); ctx.scale(face, 1); if (g[5]) ctx.scale(g[5] * face, 1); if (g[3] == 'wall') ctx.translate(WALL_SHIFT, 0);
+    if (!(g[3] && aDraw(ctx, g[3], g[4] | 0, -VS * .4926, -VCY - VS * .5229, VS, VS))) { const asp = sprite.naturalHeight / sprite.naturalWidth; ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * asp); }
+    ctx.restore();
   });
-  ctx.globalAlpha = 1; const g = fr(win, ix), vw = CW / T;
+  ctx.globalAlpha = 1; const g = pos(win), vw = CW / T;
   cam.x += ((W <= vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, g[0] - vw / 2))) - cam.x) * .15; cam.y += ((H <= 12 ? (H - 12) / 2 : Math.max(0, Math.min(H - 12, g[1] - 6))) - cam.y) * .15;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const s = `كل محاولاتك مع بعض (${attempts.length}) — الأشباح محاولاتك، وعلامة ✕ مكان كل موتة`; ctx.font = `bold ${Math.max(14, CH * .042)}px system-ui`; const pw = ctx.measureText(s).width + 40; pill(CW / 2 - pw / 2, 8, pw, Math.max(30, CH * .09));
   txt(s, CW / 2, 8 + Math.max(30, CH * .09) / 2, Math.max(14, CH * .042), PAL.fg); txt('اضغط للتخطي', CW / 2, CH - 24, 14, PAL.dim, 'center', false);
-  if (ix > len(win) + 20) toResult();
+  if (ix > len(win) + 30) toResult();
 }
 
 // ---------- save slots ----------
