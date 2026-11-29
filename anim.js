@@ -17,9 +17,13 @@ function aDraw(c, k, f, x, y, w, h) {
   if (m) { const kk = m.k, cc = m.c && m.c[f], sx = cc ? cc[0] : META.ac[0], sy = cc ? cc[1] : META.ac[1]; const X = x + META.ac[0] * w / 256 - sx * kk * w / 256, Y = y + META.ac[1] * h / 256 - sy * kk * h / 256; x = X; y = Y; w *= kk; h *= kk; }
   c.drawImage(a.im, (f % a.c) * fw, ((f / a.c) | 0) * fh, fw, fh, x, y, w, h); return true;
 }
+function drawLook(c, lk) { // Void layered from body + eyes + ring so the eyes can turn toward the nearest enemy/hazard (already flipped to face it)
+  const x = -VS * .4926, y = -VCY - VS * .5229, d = Math.hypot(lk.x, lk.y) || 1; pa.lx = (pa.lx || 0) + (Math.abs(lk.x) / d - (pa.lx || 0)) * .25; pa.ly = (pa.ly || 0) + (lk.y / d - (pa.ly || 0)) * .25;
+  const bob = Math.sin(performance.now() / 1000 * 2.2) * VS * .012; c.save(); c.translate(0, bob); aDraw(c, 'body', 0, x, y, VS, VS); c.save(); c.translate(pa.lx * VS * .07, pa.ly * VS * .05); aDraw(c, 'eyes', 0, x, y, VS, VS); c.restore(); const ok = aDraw(c, 'ring', 0, x, y, VS, VS); c.restore(); return ok;
+}
 const WALLF = [3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 15]; // wall-cling frames without the thin wall-line artifact
 function paPick(p) {
-  const now = performance.now() / 1000, on = !!p.on;
+  const now = performance.now() / 1000, on = !!p.on; pa.iw = pa.ion; pa.ion = false;
   if (pa.wasOn && !on && p.vy < 0) pa.take = now;
   if (!on) pa.fall = Math.max(pa.fall, p.vy); else { if (!pa.wasOn && pa.fall > 5) pa.land = now; pa.fall = 0; }
   pa.wasOn = on;
@@ -37,8 +41,8 @@ function paPick(p) {
   }
   if (now - pa.land < .3) return ['jump', 11 + Math.min(4, Math.floor((now - pa.land) / .3 * 5))];
   if (Math.abs(p.vx) > .8) { const dt = Math.min(.05, now - (pa.rl || now)); pa.rl = now; pa.rp = (pa.rp || 0) + dt * (10 + Math.abs(p.vx) / VMAX * 12); return ['run', Math.floor(pa.rp) % 16]; } pa.rl = 0;
-  const f = now * 8, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; // idle with an occasional alt / look-around cycle
-  return [v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16];
+  pa.ion = true; if (!pa.iw) pa.is = now; const e = now - pa.is, ph = e % 26; // plain idle; the alt (look-around) variant plays once every ~26s of standing, never back-to-back
+  if (e > 14 && ph >= 23.5) return ['idle_alt', Math.min(15, Math.floor((ph - 23.5) * 8))]; return ['idle', Math.floor(e * 8) % 16];
 }
 const tfx = [];
 function teleFx(x0, x1, y, fy, g) { tfx.push({ x0, x1, y, fy, g, t0: performance.now() / 1000 }); }
@@ -66,7 +70,7 @@ function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
   if (fingerNear && aOK('body') && aOK('eyes') && aOK('ring')) { // eyes follow the finger
     aDraw(ctx, 'body', 0, x, x, w, w); ctx.save(); ctx.translate(lx * R * .13, ly * R * .09); aDraw(ctx, 'eyes', 0, x, x, w, w); ctx.restore(); return aDraw(ctx, 'ring', 0, x, x, w, w);
   }
-  const f = now * 8, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; return aDraw(ctx, v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16, x, x, w, w);
+  const ph = now % 26; return ph >= 23.5 ? aDraw(ctx, 'idle_alt', Math.min(15, Math.floor((ph - 23.5) * 8)), x, x, w, w) : aDraw(ctx, 'idle', Math.floor(now * 8) % 16, x, x, w, w);
 }
 
 function drawDashBeam() { drawDashSheet(); }

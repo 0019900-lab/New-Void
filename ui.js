@@ -196,7 +196,7 @@ function endLevel() {
   prog[lvl] = { s: Math.max(old.s, st), t: Math.min(old.t, runT) }; maxLv = Math.max(maxLv, Math.min(lvl + 1, LEVELS.length - 1)); save();
   if (lvl == 0) unlock('l1'); if (st == 3) unlock('star3'); if (TOWERS.includes(lvl)) unlock('tower'); if (lvl == LEVELS.length - 1) unlock('end'); delete pd[lvl];
   attempts.push({ n: route.length, s: cur }); res = { st, t: runT, d: lvlDeaths, tot: deaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
-  const L0 = lvl, next = () => { if (attempts.length > 1) setScr('replay'); else toResult(); };
+  const L0 = lvl, next = () => { if (boss) boss.gone = 1; orbs.length = 0; hz.length = 0; if (attempts.length > 1) setScr('replay'); else toResult(); };
   const fin = () => { if (L0 == LEVELS.length - 1) { afterEnd = next; comic = { i: COMICS.length - 1, p: 0, t: performance.now(), end: true }; setScr('ending'); } else next(); };
   if (BOSS.includes(L0)) openReward(L0, fin); else fin(); // every boss gives a choice of 1 passive out of 2
 }
@@ -216,12 +216,12 @@ function replayRender() {
   ctx.setTransform(DPR * T, 0, 0, DPR * T, -cam.x * T * DPR, -cam.y * T * DPR);
   attempts.forEach((a, k) => {
     if (!len(a)) return; const g = fr(a, ix), isW = k == attempts.length - 1;
-    if (ix >= len(a) - 1 && !isW) { ctx.strokeStyle = 'rgba(255,120,170,.7)'; ctx.lineWidth = .06; ctx.beginPath(); ctx.moveTo(g[0] + .2, g[1] + .2); ctx.lineTo(g[0] + .6, g[1] + .6); ctx.moveTo(g[0] + .6, g[1] + .2); ctx.lineTo(g[0] + .2, g[1] + .6); ctx.stroke(); return; }
+    if (!isW) { const ge = fr(a, len(a) - 1); ctx.strokeStyle = 'rgba(255,120,170,.9)'; ctx.lineWidth = .09; ctx.beginPath(); ctx.moveTo(ge[0] + .1, ge[1] + .1); ctx.lineTo(ge[0] + .7, ge[1] + .7); ctx.moveTo(ge[0] + .7, ge[1] + .1); ctx.lineTo(ge[0] + .1, ge[1] + .7); ctx.stroke(); if (ix >= len(a) - 1) return; }
     ctx.globalAlpha = isW ? 1 : .28; ctx.drawImage(sprite, g[0] + .4 - .75, g[1] + .8 - 1.5 + .12, 1.5, 1.5 * asp);
   });
   ctx.globalAlpha = 1; const g = fr(win, ix), vw = CW / T;
   cam.x += ((W <= vw ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, g[0] - vw / 2))) - cam.x) * .15; cam.y += ((H <= 12 ? (H - 12) / 2 : Math.max(0, Math.min(H - 12, g[1] - 6))) - cam.y) * .15;
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const s = `كل محاولاتك مع بعض (${attempts.length}) — الأشباح هي موتاتك السابقة`; ctx.font = `bold ${Math.max(14, CH * .042)}px system-ui`; const pw = ctx.measureText(s).width + 40; pill(CW / 2 - pw / 2, 8, pw, Math.max(30, CH * .09));
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const s = `كل محاولاتك مع بعض (${attempts.length}) — الأشباح محاولاتك، وعلامة ✕ مكان كل موتة`; ctx.font = `bold ${Math.max(14, CH * .042)}px system-ui`; const pw = ctx.measureText(s).width + 40; pill(CW / 2 - pw / 2, 8, pw, Math.max(30, CH * .09));
   txt(s, CW / 2, 8 + Math.max(30, CH * .09) / 2, Math.max(14, CH * .042), PAL.fg); txt('اضغط للتخطي', CW / 2, CH - 24, 14, PAL.dim, 'center', false);
   if (ix > len(win) + 20) toResult();
 }
@@ -262,11 +262,11 @@ function drawResume() { const n = Math.ceil(resumeT / .3), k = 1 - ((resumeT / .
 // A new ability = one row here + its effect in game.js. Reward pairs per boss are in BOSSREW.
 const SLOTS = 3, PS = 2;
 const AB = {
-  dash: { n: 'الاندفاعة', i: '⚡', col: '#5ee7ff', u: 2, key: 'dp', d: 'اندفاعة بتمزّق الأعداء وترجّع الكرات' },
-  shield: { n: 'الدرع', i: '🛡️', col: '#7fe9ff', u: 4, key: 'sp', d: 'بيمتص ضربة وبعدها ثانية أمان' },
-  time: { n: 'تمدد الزمن', i: '⏳', col: '#b79cff', u: 6, key: 'tp', d: 'بيبطّئ الأعداء والمناشير 3 ثواني' },
-  blink: { n: 'النفق الدودي', i: '✦', col: '#e0a8ff', u: 10, key: 'bp', d: 'انتقال 5 خانات وبيعدّي الجدران' },
-  minihole: { n: 'ثقب مصغّر', i: '🌀', col: '#c58cff', u: 11, key: 'hp', d: 'بيفتح ثقب أسود صغير قدامك: بيسحب الكرات والأعداء ويبلعهم (اختياري، مش مطلوب في أي مرحلة)' },
+  dash: { n: 'الاندفاعة', i: '⚡', col: '#5ee7ff', u: 2, key: 'dp', how: 'امتصّيت أثر نجم اتشقّ وأنت معدّي.', d: 'اندفاعة بتمزّق الأعداء وترجّع الكرات' },
+  shield: { n: 'الدرع', i: '🛡️', col: '#7fe9ff', u: 4, key: 'sp', how: 'بلعت فقاعة طاقة سابحة في قلب المجلس.', d: 'بيمتص ضربة وبعدها ثانية أمان' },
+  time: { n: 'تمدد الزمن', i: '⏳', col: '#b79cff', u: 6, key: 'tp', how: 'سحبت رمل ساعة الكون جوّاك.', d: 'بيبطّئ الأعداء والمناشير 3 ثواني' },
+  blink: { n: 'النفق الدودي', i: '✦', col: '#e0a8ff', u: 10, key: 'bp', how: 'اتشدّيت جوه شق في ثقب الدودة، وخرجت وهو بقى جزء منك.', d: 'انتقال 5 خانات وبيعدّي الجدران' },
+  minihole: { n: 'ثقب مصغّر', i: '🌀', col: '#c58cff', u: 13, key: 'hp', how: 'ابتلعت نواة بئر الجاذبية، وبقيت تقدر تقذف جزء منها.', d: 'بتقذف بذرة سودا من جسمك بتفتح ثقب بيسحب الكرات والأعداء ويبلعهم (اختياري)' },
   djump: { n: 'قفزة مزدوجة', i: '🪽', col: '#9dffb0', passive: 1, d: 'قفزة تانية في الهوا، وبتتجدد على الأرض والحيطة' },
   glide: { n: 'الانزلاق', i: '🪂', col: '#8fd3ff', passive: 1, d: 'امسك القفز وإنت بتنزل عشان تنزل ببطء' },
   recharge: { n: 'الشحن السريع', i: '🔋', col: '#ffe08a', passive: 1, d: 'الزمن والنفق بيشحنوا أسرع (من غير ما يحميك من أي ضربة)' },
@@ -364,7 +364,7 @@ function BP(k) { const s = [.85, 1, 1.18][opts.bs == null ? 1 : opts.bs], r = T 
 function btnHit(x, y) { let best = -1, bd = 1e9; actList().forEach((_, k) => { const b = BP(k), d = Math.hypot(x - b.x, y - b.y); if (d < b.r * 1.3 && d < bd) { bd = d; best = k; } }); return best; }
 function ring(b, r, fr, col, on, ic, size) { ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 6.283); ctx.fillStyle = 'rgba(22,12,56,.6)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,160,255,.22)'; ctx.stroke(); ctx.lineWidth = 3.2; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(b.x, b.y, r, -Math.PI / 2, -Math.PI / 2 + 6.2832 * Math.max(.001, Math.min(1, fr))); ctx.stroke(); ctx.globalAlpha = on ? 1 : .42; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr'; ctx.font = `${size}px system-ui`; ctx.fillText(ic, b.x, b.y + 1); ctx.direction = 'rtl'; ctx.globalAlpha = 1; }
 function drawBtns() {
-  const st = { dash: [canDash ? Math.max(0, Math.min(1, 1 - dashCD / .35)) : 0, dashT > 0, canDash && dashCD <= 0], shield: [shieldT > 0 ? shieldT / 4 : shieldCD > 0 ? 1 - shieldCD / 6 : 1, shieldT > 0, shieldCD <= 0 && shieldT <= 0], time: [timeT > 0 ? timeT / 3 : timeCD > 0 ? 1 - timeCD / 8 : 1, timeT > 0, timeCD <= 0 && timeT <= 0], blink: [blinkCD > 0 ? 1 - blinkCD / 1.2 : 1, false, blinkCD <= 0], minihole: [mh ? mh.t / 2.6 : mhCD > 0 ? 1 - mhCD / 7 : 1, !!mh, mhCD <= 0 && !mh] };
+  const st = { dash: [canDash ? Math.max(0, Math.min(1, 1 - dashCD / .35)) : 0, dashT > 0, canDash && dashCD <= 0], shield: [shieldT > 0 ? shieldT / 4 : shieldCD > 0 ? 1 - shieldCD / 6 : 1, shieldT > 0, shieldCD <= 0 && shieldT <= 0], time: [timeT > 0 ? timeT / 3 : timeCD > 0 ? 1 - timeCD / 8 : 1, timeT > 0, timeCD <= 0 && timeT <= 0], blink: [blinkCD > 0 ? 1 - blinkCD / 1.2 : 1, false, blinkCD <= 0], minihole: [mh ? mh.t / 3.2 : mhCD > 0 ? 1 - mhCD / 7 : 1, !!mh || !!mp, mhCD <= 0 && !mh && !mp] };
   actList().forEach((id, k) => { const [fr, act, rdy] = st[id], b = BP(k), f = btnFlash[k] = Math.max(0, btnFlash[k] - .08); if (f > 0) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (1 + f * .12), 0, 6.283); ctx.fillStyle = 'rgba(150,120,255,.55)'; ctx.fill(); } ring(b, b.r, fr, act ? '#fff' : AB[id].col, rdy || act, AB[id].i, b.r * .95); });
   const m = Math.max(10, CW * .016), pr = Math.max(32, T * 1.05) * .52, rc = pr * .85, pst = { djump: [dj ? 0 : 1, !dj], glide: [1, 1], cling: [1, 1], recharge: [1, 1], pulse: [pCD > 0 ? 1 - pCD / 9 : 1, pCD <= 0], instinct: [iCD > 0 ? 1 - iCD / 10 : 1, iCD <= 0 && slowT <= 0] };
   EQ.filter(k => AB[k].passive).forEach((id, q) => { const b = { x: CW - m - pr, y: m + pr * 2 + 12 + rc + q * (rc * 2 + 8) }, [fr, on] = pst[id]; ring(b, rc, fr, AB[id].col, on, AB[id].i, rc * 1); });
