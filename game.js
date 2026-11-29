@@ -31,14 +31,14 @@ const PAT = {
   gauntlet: x => [[x + 2, 9, 1, 1, 'e'], [x + 6, 9, 2, 1, '^'], [x + 13, 9, 1, 1, 'k']],
   shieldwalk: x => [[x, 9, 1, 1, 'H'], [x + 3, 9, 7, 1, '^'], [x + 2, 6, 10, 1, '#']],
   sawrun: x => [[x, 9, 1, 1, 'T'], [x + 2, 1, 13, 2, '#'], [x + 4, 9, 1, 1, 'q'], [x + 7, 9, 1, 1, 'q'], [x + 10, 9, 1, 1, 'q']],
-  blinkwall: x => [[x, 9, 1, 1, 'W'], [x + 5, 1, 3, 9, '#']],
+  blinkwall: (x, v) => v == 1 ? [[x, 9, 1, 1, 'W'], [x + 5, 1, 2, 9, '#']] : v == 2 ? [[x, 9, 1, 1, 'W'], [x + 6, 1, 3, 9, '#']] : [[x, 9, 1, 1, 'W'], [x + 5, 1, 3, 9, '#']],
   blinkpit: x => [[x + 2, 10, 9, 1, '^']],
-  blinkmaze: x => [[x + 4, 1, 2, 9, '#'], [x + 11, 1, 2, 9, '#'], [x + 8, 9, 1, 1, 'e']],
+  blinkmaze: (x, v) => v == 1 ? [[x + 4, 1, 1, 9, '#'], [x + 11, 1, 1, 9, '#'], [x + 8, 9, 1, 1, 'e']] : v == 2 ? [[x + 4, 1, 2, 9, '#'], [x + 11, 1, 2, 9, '#'], [x + 7, 9, 1, 1, 'e']] : [[x + 4, 1, 2, 9, '#'], [x + 11, 1, 2, 9, '#'], [x + 8, 9, 1, 1, 'e']],
   lift: x => [[x, 9, 1, 1, 'L'], [x + 2, 1, 3, 9, 'U'], [x + 5, 3, 5, 7, 'g']],
   crumble: (x, v) => [[x + 1, 10, 12, 1, '^'], [x + 2, 9, 1, 1, 'c'], [x + 5, v == 1 ? 8 : 9, 1, 1, 'c'], [x + 8, 9, 1, 1, 'c'], [x + 11, v == 1 ? 8 : 9, 1, 1, 'c']],
   wall: (x, v) => v == 1 ? [[x + 3, 6, 1, 4, '#'], [x + 4, 6, 3, 1, '#']] : [[x + 3, 5, 1, 5, '#'], [x + 4, 5, 3, 1, '#']],
   bounce: x => [[x, 9, 1, 1, 'B'], [x + 2, 9, 1, 1, 'b'], [x + 5, 5, 2, 5, 'g']],
-  well: x => [[x + 2, 10, 4, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O']],
+  well: (x, v) => v == 1 ? [[x + 2, 10, 4, 1, '^'], [x + 9, 10, 3, 1, '^'], [x + 6, 10, 3, 1, '#'], [x + 7, 8, 1, 1, 'O']] : v == 2 ? [[x + 3, 10, 3, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O']] : [[x + 2, 10, 4, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O']],
   gauntlet2: x => [[x + 2, 9, 1, 1, 'e'], [x + 7, 9, 1, 1, 'e'], [x + 10, 9, 2, 1, '^'], [x + 15, 9, 1, 1, 'k'], [x + 19, 9, 1, 1, 'e']],
   sawrun2: x => [[x, 9, 1, 1, 'T'], [x + 2, 1, 19, 2, '#'], [x + 4, 9, 1, 1, 'q'], [x + 7, 9, 1, 1, 'q'], [x + 10, 9, 1, 1, 'q'], [x + 13, 9, 1, 1, 'q'], [x + 16, 9, 1, 1, 'q'], [x + 19, 9, 1, 1, 'q']],
   hopstones: x => [[x + 1, 10, 11, 1, '^'], [x + 2, 8, 2, 1, '#'], [x + 5, 7, 2, 1, '#'], [x + 8, 8, 2, 1, '#']],
@@ -52,13 +52,13 @@ const PAT = {
   shieldwalk2: x => [[x, 9, 1, 1, 'H'], [x + 3, 9, 11, 1, '^'], [x + 2, 6, 14, 1, '#']],
   shieldwalk3: x => [[x, 9, 1, 1, 'H'], [x + 3, 9, 5, 1, '^'], [x + 9, 9, 5, 1, '^'], [x + 2, 6, 14, 1, '#']],
   blinkdouble: x => [[x, 9, 1, 1, 'W'], [x + 4, 1, 2, 9, '#'], [x + 9, 1, 2, 9, '#']],
-  well2: x => [[x + 2, 10, 3, 1, '^'], [x + 9, 10, 3, 1, '^'], [x + 5, 10, 4, 1, '#'], [x + 7, 8, 1, 1, 'O']],
-  well3: x => [[x + 2, 10, 4, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O'], [x + 3, 8, 1, 1, '#']],
+  well2: (x, v) => [[x + 2, 10, 3, 1, '^'], [x + 9, 10, 3, 1, '^'], [x + 5, 10, 4, 1, '#'], [x + (v == 1 ? 6 : v == 2 ? 8 : 7), 8, 1, 1, 'O']],
+  well3: (x, v) => [[x + 2, 10, 4, 1, '^'], [x + 8, 10, 4, 1, '^'], [x + 6, 10, 2, 1, '#'], [x + 7, 8, 1, 1, 'O'], [x + (v == 1 ? 4 : v == 2 ? 10 : 3), 8, 1, 1, '#']],
   cp: x => [[x + 2, 9, 1, 1, 'C']],
 };
 const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 14, wall: 10, bounce: 10, dashchain: 24, patrol: 14, guard: 14, starpair: 14, cometzone: 14, gauntlet: 16, shieldwalk: 14, sawrun: 16, blinkwall: 12, blinkpit: 15, blinkmaze: 18, lift: 12, well: 14, gauntlet2: 23, sawrun2: 22, hopstones: 13, lowceil: 11, bridge: 13, pillars: 12, dashtower: 13, skirmish: 14, duelguard: 16, sawrun3: 18, shieldwalk2: 17, shieldwalk3: 17, blinkdouble: 15, well2: 14, well3: 14, cp: 6 };
 // Variants: a piece that repeats inside one level is drawn with a different shape each time (same designed solution, so PNEED is unchanged). VAR = how many shapes a piece has.
-const VAR = { spikes: 3, pit: 2, stairs: 3, field: 2, dashgap: 2, crumble: 2, wall: 2 };
+const VAR = { spikes: 3, pit: 2, stairs: 3, field: 2, dashgap: 2, crumble: 2, wall: 2, blinkwall: 3, blinkmaze: 3, well: 3, well2: 3, well3: 3 };
 // Anti-repetition: a piece that would repeat inside a level is swapped for an unused 'sibling' of the same kind (same required ability), so a level keeps meeting new things.
 const GRP = [['spikes', 'pit', 'stairs', 'field', 'hopstones', 'lowceil'], ['crumble', 'wall', 'bounce', 'bridge', 'pillars'], ['dashgap', 'dashchain', 'dashtower'], ['patrol', 'guard', 'starpair', 'cometzone', 'gauntlet', 'skirmish', 'duelguard'], ['sawrun', 'sawrun2', 'sawrun3'], ['shieldwalk', 'shieldwalk2', 'shieldwalk3'], ['blinkwall', 'blinkpit', 'blinkmaze', 'blinkdouble'], ['well', 'well2', 'well3']], GOF = {}; GRP.forEach(g => g.forEach(k => GOF[k] = g));
 const MIRROR = ['well', 'well2', 'well3']; // symmetric pieces: every other copy is flipped left-right
