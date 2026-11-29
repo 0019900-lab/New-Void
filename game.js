@@ -318,12 +318,13 @@ function render() {
   if (scr == 'game') {
     const p = P, cx = p.x + p.w / 2, cyy = p.y + p.h / 2, glow = ctx.createRadialGradient(cx, cyy, .1, cx, cyy, .95); glow.addColorStop(0, 'rgba(110,70,255,.28)'); glow.addColorStop(1, 'rgba(110,70,255,0)'); if (!lowfx && state != 'dead') { ctx.fillStyle = glow; ctx.fillRect(cx - .95, cyy - .95, 1.9, 1.9); }
     ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .12); const [an, af, fl] = paPick(p), big = an == 'death' ? 1.4 : an == 'respawn' || an == 'win' ? 1.2 : 1, sq = an == 'run' || an == 'idle' || an == 'idle_alt' || an == 'look' ? 0 : .5;
-    ctx.scale((1 + (p.sx - 1) * sq) * p.face * big, (1 + (p.sy - 1) * sq) * big); if (fl) ctx.scale(fl * p.face, 1); if (an == 'wall') ctx.translate(WALL_SHIFT, 0);
+    let rs = 1; if (an == 'respawn') { const t = Math.min(1, pa.rsT || 0), c1 = 1.7, e = 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); rs = .55 + .45 * e; ctx.globalAlpha = Math.min(1, t * 3.5); }
+    ctx.scale((1 + (p.sx - 1) * sq) * p.face * big * rs, (1 + (p.sy - 1) * sq) * big * rs); if (fl) ctx.scale(fl * p.face, 1); if (an == 'wall') ctx.translate(WALL_SHIFT, 0);
     if (an == 'run') ctx.translate(0, -Math.abs(Math.sin((pa.rp || 0) * Math.PI / 8)) * .07);
     if (dashT > 0) ctx.scale(1.18, .9); // body stretches along the dash
     if (aDraw(ctx, an, af, -VS * .4926, -VCY - VS * .5229, VS, VS)) { } else if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
     else { ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, -.4, .4, 0, 6.283); ctx.fill(); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(-.2, -.5, .12, .16); ctx.fillRect(.08, -.5, .12, .16); }
-    ctx.restore();
+    ctx.globalAlpha = 1; ctx.restore();
   }
   drawFx();
   for (const q of parts) { ctx.globalAlpha = Math.max(0, q.l * 1.6); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, q.s, q.s); } ctx.globalAlpha = 1;

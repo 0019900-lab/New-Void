@@ -7,7 +7,7 @@ const META = {"ac":[126.13090643935979,133.85718235382586],"s":{"idle":{"k":1.0,
 
 (function () {
   const L = (k, n, c) => { const im = new Image(); im.onerror = () => { ANIM_ERR.push(k); console.warn('anim missing: anim/' + k + '.webp'); }; im.src = 'anim/' + k + '.webp'; ANIM[k] = { im, n, c }; };
-  ['idle', 'idle_alt', 'look', 'run', 'jump', 'wall', 'poke', 'death', 'respawn', 'win', 'echo'].forEach(k => L(k, 16, 4)); L('fx_dash', 8, 4); L('fx_rift', 8, 4);
+  ['idle', 'idle_alt', 'look', 'run', 'jump', 'wall', 'poke', 'death', 'respawn', 'win', 'echo'].forEach(k => L(k, 16, 4)); L('fx_dash', 8, 4); L('fx_dash2', 15, 4); L('fx_rift', 8, 4);
   ['body', 'eyes', 'ring'].forEach(k => L(k, 1, 1));
 })();
 const aOK = k => { const a = ANIM[k]; return !!(a && a.im.complete && a.im.naturalWidth); };
@@ -23,13 +23,13 @@ function paPick(p) {
   if (pa.wasOn && !on && p.vy < 0) pa.take = now;
   if (!on) pa.fall = Math.max(pa.fall, p.vy); else { if (!pa.wasOn && pa.fall > 5) pa.land = now; pa.fall = 0; }
   pa.wasOn = on;
-  if (dashT > 0 && !pa.dOn) { pa.dOn = true; dfx.push({ x0: p.x + .4, x1: p.x + .4, y: p.y + .45, d: dashDir || 1, t0: now, live: true }); } else if (dashT <= 0) { pa.dOn = false; for (const e of dfx) e.live = false; }
+  if (dashT > 0 && !pa.dOn) { pa.dOn = true; dfx.push({ x0: p.x + .4, x1: p.x + .4, y: p.y + .45, d: dashDir || 1, t0: now, live: true }); } else if (dashT <= 0) { pa.dOn = false; for (const e of dfx) if (e.live) { e.live = false; e.tEnd = now; } }
   for (const e of dfx) if (e.live) e.x1 = p.x + .4;
   if (state == 'dead') return ['death', Math.min(15, Math.floor((1 - deadT / .8) * 16))];
   if (state == 'win') { if (now - pa.win0 > 5) pa.win0 = now; return ['win', Math.min(15, Math.floor((now - pa.win0) / 1.5 * 16))]; } pa.win0 = -9;
-  if (pa.sp0 !== pa.spSeen) { pa.spSeen = pa.sp0; afx.push({ k: 'fx_rift', x: p.x + .4, y: p.y + .3, d: 0, t0: now, dur: .65, s: 3.4 * VS / 2.6 }); }
+  if (pa.sp0 !== pa.spSeen) { pa.spSeen = pa.sp0; afx.push(aOK('fx_dash2') ? { k: 'fx_dash2', f0: 9, nf: 6, x: p.x + .4, y: p.y + .8 - VCY, d: 0, t0: now + .18, dur: .6, s: 3.6 } : { k: 'fx_rift', x: p.x + .4, y: p.y + .3, d: 0, t0: now, dur: .65, s: 3.4 * VS / 2.6 }); }
   if (dashT > 0) { const dt = Math.min(.05, now - (pa.dl || now)); pa.dl = now; pa.rp = (pa.rp || 0) + dt * 26; return ['run', Math.floor(pa.rp) % 16]; } pa.dl = 0;
-  if (now - pa.sp0 < .7) return ['respawn', Math.min(15, Math.floor((now - pa.sp0) / .7 * 16))];
+  if (now - pa.sp0 < .8) { pa.rsT = (now - pa.sp0) / .8; return ['respawn', Math.min(15, Math.floor(pa.rsT * 16))]; } pa.rsT = 1;
   if (!on && wt > 0 && p.vy > .5) return ['wall', WALLF[Math.floor(now * 12) % WALLF.length], wdir > 0 ? 1 : -1]; // sheet has the sparks on the right = wall on the right
   if (!on) {
     if (now - pa.take < .09) return ['jump', 2];
@@ -37,14 +37,14 @@ function paPick(p) {
   }
   if (now - pa.land < .3) return ['jump', 11 + Math.min(4, Math.floor((now - pa.land) / .3 * 5))];
   if (Math.abs(p.vx) > .8) { const dt = Math.min(.05, now - (pa.rl || now)); pa.rl = now; pa.rp = (pa.rp || 0) + dt * (10 + Math.abs(p.vx) / VMAX * 12); return ['run', Math.floor(pa.rp) % 16]; } pa.rl = 0;
-  const f = now * 12, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; // idle with an occasional alt / look-around cycle
+  const f = now * 8, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; // idle with an occasional alt / look-around cycle
   return [v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16];
 }
 function drawFx() { // one-shot effects (dash streak, wormhole rift) in world space
   const now = performance.now() / 1000;
   for (let i = afx.length - 1; i >= 0; i--) {
-    const f = afx[i], a = now - f.t0; if (a > f.dur) { afx.splice(i, 1); continue; }
-    ctx.save(); ctx.translate((f.follow ? P.x + .4 : f.x) - (f.d || 0) * f.s * .3, f.follow ? P.y + .4 : f.y); ctx.scale(f.d < 0 ? -1 : 1, 1); aDraw(ctx, f.k, a / f.dur * ANIM[f.k].n, -f.s / 2, -f.s / 2, f.s, f.s); ctx.restore();
+    const f = afx[i], a = now - f.t0; if (a > f.dur) { afx.splice(i, 1); continue; } if (a < 0) continue;
+    ctx.save(); ctx.translate((f.follow ? P.x + .4 : f.x) - (f.d || 0) * f.s * .3, f.follow ? P.y + .4 : f.y); ctx.scale(f.d < 0 ? -1 : 1, 1); aDraw(ctx, f.k, f.nf ? f.f0 + a / f.dur * f.nf : a / f.dur * ANIM[f.k].n, -f.s / 2, -f.s / 2, f.s, f.s); ctx.restore();
   }
 }
 function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
@@ -53,10 +53,22 @@ function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
   if (fingerNear && aOK('body') && aOK('eyes') && aOK('ring')) { // eyes follow the finger
     aDraw(ctx, 'body', 0, x, x, w, w); ctx.save(); ctx.translate(lx * R * .13, ly * R * .09); aDraw(ctx, 'eyes', 0, x, x, w, w); ctx.restore(); return aDraw(ctx, 'ring', 0, x, x, w, w);
   }
-  const f = now * 12, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; return aDraw(ctx, v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16, x, x, w, w);
+  const f = now * 8, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; return aDraw(ctx, v == 0 ? 'idle_alt' : 'idle', Math.floor(f) % 16, x, x, w, w);
 }
 
-function drawDashBeam() { // procedural dash: a tapered energy beam that streams out of Void's own body (no second Void)
+function drawDashBeam() { if (aOK('fx_dash2')) return drawDashSheet(); drawDashBeamProc(); }
+function drawDashSheet() { // approved dash sheet: 0 swirl, 1-7 streak (head on the right), 8 star, 9-14 expanding ring
+  const now = performance.now() / 1000;
+  for (let i = dfx.length - 1; i >= 0; i--) {
+    const e = dfx[i], age = now - e.t0; let f, hx;
+    if (e.live) { f = age < .025 ? 0 : Math.min(7, 1 + Math.floor((age - .025) / .135 * 7)); hx = e.x1; }
+    else { const a2 = now - (e.tEnd || e.t0); f = Math.max(Math.min(7, 7), 0); f = 8 + Math.floor(a2 / .42 * 7); if (f > 14) { dfx.splice(i, 1); continue; } hx = e.x1; }
+    if (age > 2) { dfx.splice(i, 1); continue; }
+    const af = f <= 8 ? .78 : .5, y = e.y, S = f >= 8 ? 3.8 : 5.2;
+    ctx.save(); ctx.translate(hx, y); ctx.scale(e.d < 0 ? -1 : 1, 1); aDraw(ctx, 'fx_dash2', f, -S * af, -S * .5, S, S); ctx.restore();
+  }
+}
+function drawDashBeamProc() { // procedural dash: a tapered energy beam that streams out of Void's own body (no second Void)
   const now = performance.now() / 1000, low = typeof lowfx !== 'undefined' && lowfx, LIFE = .42;
   for (let i = dfx.length - 1; i >= 0; i--) {
     const e = dfx[i], age = now - e.t0; if ((!e.live && age > LIFE) || age > 2) { dfx.splice(i, 1); continue; }
