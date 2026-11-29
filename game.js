@@ -210,6 +210,7 @@ function update(dt) {
   p.vy = Math.min(p.vy + g * dt, MAXFALL); if (has('glide') && inp.jump && p.vy > 4.5 && dashT <= 0) p.vy = 4.5;
   for (const w of wells) { const dx = w.x - p.x - .4, dy = w.y - p.y - .4, d = Math.hypot(dx, dy); if (d < 5) tip('well'); if (d < .42) die(); else if (d < 4.6) { const a = 44 * (1 - d / 4.6) * dt; p.vx += dx / d * a; p.vy += dy / d * a; } } // gravity wells pull toward their centre; the centre kills
   { const ty = Math.floor(p.y + .4), lt = G[ty] && G[ty][Math.floor(p.x + .4)]; if (lt == 'U') p.vy = p.vy > -8 ? Math.max(p.vy - 140 * dt, -8) : p.vy; }
+  if (wd && !p.on && p.vy > 1 && Math.random() < .55) parts.push({ x: wd > 0 ? p.x + p.w : p.x, y: p.y + p.h * (.45 + Math.random() * .5), vx: -wd * (1 + Math.random() * 3.5), vy: -Math.random() * 2.5, l: .25 + Math.random() * .25, c: Math.random() < .5 ? '#ffd36b' : '#5ee7ff', s: .05 + Math.random() * .07 }); // friction sparks: from the touching point, on the wall side, thrown away from the wall
   if (wd && !p.on && p.vy > 0 && ax * wd > 0) p.vy = Math.min(p.vy, has('cling') ? 1.8 : WALL_SLIDE);
 
   // dash (Spaghettification): unlocked from level 2, one per air-time, recharges on ground/wall
@@ -314,9 +315,11 @@ function render() {
   for (const t of trail) { ctx.fillStyle = `rgba(140,100,255,${t.a * .5})`; ctx.beginPath(); ctx.arc(t.x + .4, t.y + .4, .4, 0, 6.283); ctx.fill(); }
   if (scr == 'game') {
     const p = P, cx = p.x + p.w / 2, cyy = p.y + p.h / 2, glow = ctx.createRadialGradient(cx, cyy, .1, cx, cyy, 1.1); glow.addColorStop(0, 'rgba(110,70,255,.45)'); glow.addColorStop(1, 'rgba(110,70,255,0)'); if (!lowfx && state != 'dead') { ctx.fillStyle = glow; ctx.fillRect(cx - 1.1, cyy - 1.1, 2.2, 2.2); }
-    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .1); ctx.scale(p.sx * p.face, p.sy);
-    const [an, af, fl] = paPick(p); if (fl) ctx.scale(fl * p.face, 1);
-    if (aDraw(ctx, an, af, -.85, -1.5, 1.7, 1.7)) { } else if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
+    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .12); const [an, af, fl] = paPick(p), big = an == 'death' ? 1.4 : an == 'respawn' || an == 'win' ? 1.2 : 1, sq = an == 'run' || an == 'idle' || an == 'idle_alt' || an == 'look' ? 0 : .5;
+    ctx.scale((1 + (p.sx - 1) * sq) * p.face * big, (1 + (p.sy - 1) * sq) * big); if (fl) ctx.scale(fl * p.face, 1); if (an == 'wall') ctx.translate(.35, 0);
+    if (an == 'run') ctx.translate(0, -Math.abs(Math.sin((pa.rp || 0) * Math.PI / 8)) * .07);
+    if (dashT > 0) for (let k = 3; k >= 1; k--) { ctx.globalAlpha = .16 * (4 - k); aDraw(ctx, 'run', (af + k * 2) % 16, -VS * .4926 - k * .45, -.85 - VS * .5229, VS, VS); } ctx.globalAlpha = 1;
+    if (aDraw(ctx, an, af, -VS * .4926, -.85 - VS * .5229, VS, VS)) { } else if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
     else { ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, -.4, .4, 0, 6.283); ctx.fill(); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(-.2, -.5, .12, .16); ctx.fillRect(.08, -.5, .12, .16); }
     ctx.restore();
   }
@@ -434,7 +437,7 @@ function updEnemies(dt) {
 function drawEnemies() {
   if (echo) { // approved echo animation: the clone steps out of a spacetime rift, smirks while talking, then steps back in (rift closes)
     const e = echo, t = e.t, f = e.lt != null ? 10 + Math.min(5, Math.floor((t - e.lt) / 1.1 * 6)) : t < .6 ? Math.floor(t / .6 * 3) : 3 + Math.floor(t * 8) % 7;
-    ctx.save(); ctx.translate(e.rx, e.fy); ctx.scale(e.sd == -1 ? 1 : -1, 1); aDraw(ctx, 'echo', f, -.41, -1.5, 1.7, 1.7); ctx.restore();
+    ctx.save(); ctx.translate(e.rx, e.fy); ctx.scale(e.sd == -1 ? 1 : -1, 1); aDraw(ctx, 'echo', f, -.62, -.85 - VS * .5229, VS, VS); ctx.restore();
   }
   if (shieldT > 0 && state != 'dead') { const cx = P.x + .4, cy = P.y + .4, bl = shieldT < 1 ? .5 + .5 * Math.sin(time * 30) : 1, g = ctx.createRadialGradient(cx, cy, .3, cx, cy, .95); g.addColorStop(0, 'rgba(127,233,255,.05)'); g.addColorStop(1, 'rgba(127,233,255,.45)'); ctx.globalAlpha = bl; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, .95, 0, 6.283); ctx.fill(); ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = .05; ctx.stroke(); ctx.globalAlpha = 1; }
   if (boss && !boss.gone) {

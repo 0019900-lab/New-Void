@@ -2,15 +2,19 @@
 /* VOID - sprite animation layer (approved 16-frame sheets in anim/*.webp, 4x4 grid of 256px frames; fx sheets are 4x2 / 8 frames).
    paPick(p) chooses the right animation + frame for the player; menuVoid() draws the menu Void (idle variants / eyes follow the finger / poke). */
 const ANIM = {}, afx = [], pa = { wasOn: true, fall: 0, land: -9, take: -9, sp0: -9, win0: -9, dOn: false, rd: 0 };
-let pokeT0 = -9;
+let pokeT0 = -9; const ANIM_ERR = [], VS = 2.6; // VS = drawn size of Void in tiles (hitbox unchanged)
+const META = {"ac":[126.13090643935979,133.85718235382586],"s":{"idle":{"k":1.0,"c":[[126.0,133.8],[126.0,133.8],[126.1,133.9],[126.2,133.8],[126.0,133.9],[126.1,133.9],[126.1,133.9],[126.2,133.9],[126.1,134.0],[126.1,133.9],[126.1,133.9],[126.1,133.9],[126.2,133.2],[126.8,133.4],[126.1,133.5],[126.2,133.5]]},"idle_alt":{"k":0.964,"c":[[125.2,131.4],[125.1,131.3],[125.1,131.3],[125.0,131.3],[125.2,131.1],[125.1,131.1],[125.1,131.3],[125.1,131.1],[125.1,131.2],[125.1,131.3],[125.1,131.3],[125.1,131.3],[125.2,131.1],[125.2,131.2],[125.1,131.0],[125.1,131.0]]},"look":{"k":1.0,"c":[[126.6,134.9],[126.4,134.7],[127.1,131.2],[126.0,134.9],[125.4,134.8],[126.4,135.3],[126.7,134.9],[126.1,135.1],[126.6,134.8],[126.5,134.6],[126.8,134.6],[126.2,134.6],[126.6,134.1],[126.5,134.2],[126.7,134.4],[126.1,134.3]]},"run":{"k":1.086,"c":[[132.6,131.8],[131.8,132.5],[130.9,133.3],[130.6,133.5],[130.8,133.4],[130.9,133.3],[130.7,133.5],[132.2,132.8],[134.5,133.8],[134.1,134.0],[134.3,133.9],[131.0,133.1],[131.3,133.5],[131.3,133.3],[131.2,133.2],[132.8,131.5]]},"wall":{"k":0.941,"c":[[133.5,130.4],[133.1,127.9],[132.8,127.9],[137.5,126.5],[136.8,127.8],[137.7,124.7],[136.7,126.3],[138.7,125.2],[138.1,125.0],[138.1,125.7],[139.0,125.5],[139.7,125.1],[138.6,124.9],[131.2,130.2],[130.8,129.7],[131.1,129.3]]},"jump":{"k":1.049,"c":null}}}; // per-frame centroid + per-sheet scale: keeps Void the same size/position across animations and removes frame jitter
+
 (function () {
-  const L = (k, n, c) => { const im = new Image(); im.src = 'anim/' + k + '.webp'; ANIM[k] = { im, n, c }; };
+  const L = (k, n, c) => { const im = new Image(); im.onerror = () => { ANIM_ERR.push(k); console.warn('anim missing: anim/' + k + '.webp'); }; im.src = 'anim/' + k + '.webp'; ANIM[k] = { im, n, c }; };
   ['idle', 'idle_alt', 'look', 'run', 'jump', 'wall', 'poke', 'death', 'respawn', 'win', 'echo'].forEach(k => L(k, 16, 4)); L('fx_dash', 8, 4); L('fx_rift', 8, 4);
   ['body', 'eyes', 'ring'].forEach(k => L(k, 1, 1));
 })();
 const aOK = k => { const a = ANIM[k]; return !!(a && a.im.complete && a.im.naturalWidth); };
 function aDraw(c, k, f, x, y, w, h) {
   if (!aOK(k)) return false; const a = ANIM[k], fw = a.im.naturalWidth / a.c, fh = a.im.naturalHeight / Math.ceil(a.n / a.c); f = Math.max(0, Math.min(a.n - 1, f | 0));
+  const m = META.s[k];
+  if (m) { const kk = m.k, cc = m.c && m.c[f], sx = cc ? cc[0] : META.ac[0], sy = cc ? cc[1] : META.ac[1]; const X = x + META.ac[0] * w / 256 - sx * kk * w / 256, Y = y + META.ac[1] * h / 256 - sy * kk * h / 256; x = X; y = Y; w *= kk; h *= kk; }
   c.drawImage(a.im, (f % a.c) * fw, ((f / a.c) | 0) * fh, fw, fh, x, y, w, h); return true;
 }
 const WALLF = [3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 15]; // wall-cling frames without the thin wall-line artifact
@@ -19,9 +23,11 @@ function paPick(p) {
   if (pa.wasOn && !on && p.vy < 0) pa.take = now;
   if (!on) pa.fall = Math.max(pa.fall, p.vy); else { if (!pa.wasOn && pa.fall > 5) pa.land = now; pa.fall = 0; }
   pa.wasOn = on;
-  if (dashT > 0 && !pa.dOn) { pa.dOn = true; afx.push({ k: 'fx_dash', x: p.x + .4, y: p.y + .4, d: dashDir || 1, t0: now, dur: .34, s: 3.4 }); } else if (dashT <= 0) pa.dOn = false;
+  if (dashT > 0 && !pa.dOn) { pa.dOn = true; afx.push({ k: 'fx_dash', x: p.x + .4, y: p.y + .4, d: dashDir || 1, t0: now, dur: .6, s: 4.6, follow: 1 }); } else if (dashT <= 0) pa.dOn = false;
   if (state == 'dead') return ['death', Math.min(15, Math.floor((1 - deadT / .8) * 16))];
   if (state == 'win') { if (now - pa.win0 > 5) pa.win0 = now; return ['win', Math.min(15, Math.floor((now - pa.win0) / 1.5 * 16))]; } pa.win0 = -9;
+  if (pa.sp0 !== pa.spSeen) { pa.spSeen = pa.sp0; afx.push({ k: 'fx_rift', x: p.x + .4, y: p.y + .3, d: 0, t0: now, dur: .65, s: 3.4 }); }
+  if (dashT > 0) { const dt = Math.min(.05, now - (pa.dl || now)); pa.dl = now; pa.rp = (pa.rp || 0) + dt * 26; return ['run', Math.floor(pa.rp) % 16]; } pa.dl = 0;
   if (now - pa.sp0 < .7) return ['respawn', Math.min(15, Math.floor((now - pa.sp0) / .7 * 16))];
   if (!on && wt > 0 && p.vy > .5) return ['wall', WALLF[Math.floor(now * 12) % WALLF.length], wdir > 0 ? -1 : 1];
   if (!on) {
@@ -29,7 +35,7 @@ function paPick(p) {
     const v = p.vy; return ['jump', v < -12 ? 3 : v < -6 ? 4 : v < -1.5 ? 5 : v < 1.5 ? 6 : v < 7 ? 8 : v < 13 ? 9 : 10];
   }
   if (now - pa.land < .3) return ['jump', 11 + Math.min(4, Math.floor((now - pa.land) / .3 * 5))];
-  if (Math.abs(p.vx) > .8) return ['run', Math.floor(now * (11 + Math.abs(p.vx) / VMAX * 9)) % 16];
+  if (Math.abs(p.vx) > .8) { const dt = Math.min(.05, now - (pa.rl || now)); pa.rl = now; pa.rp = (pa.rp || 0) + dt * (10 + Math.abs(p.vx) / VMAX * 12); return ['run', Math.floor(pa.rp) % 16]; } pa.rl = 0;
   const f = now * 12, cyc = Math.floor(f / 16), v = (cyc * 7919) % 5; // idle with an occasional alt / look-around cycle
   return [v == 0 ? 'idle_alt' : v == 1 ? 'look' : 'idle', Math.floor(f) % 16];
 }
@@ -37,11 +43,11 @@ function drawFx() { // one-shot effects (dash streak, wormhole rift) in world sp
   const now = performance.now() / 1000;
   for (let i = afx.length - 1; i >= 0; i--) {
     const f = afx[i], a = now - f.t0; if (a > f.dur) { afx.splice(i, 1); continue; }
-    ctx.save(); ctx.translate(f.x - (f.d || 0) * f.s * .3, f.y); ctx.scale(f.d < 0 ? -1 : 1, 1); aDraw(ctx, f.k, a / f.dur * ANIM[f.k].n, -f.s / 2, -f.s / 2, f.s, f.s); ctx.restore();
+    ctx.save(); ctx.translate((f.follow ? P.x + .4 : f.x) - (f.d || 0) * f.s * .3, f.follow ? P.y + .4 : f.y); ctx.scale(f.d < 0 ? -1 : 1, 1); aDraw(ctx, f.k, a / f.dur * ANIM[f.k].n, -f.s / 2, -f.s / 2, f.s, f.s); ctx.restore();
   }
 }
 function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
-  const w = R * 2.15, x = -w / 2;
+  const w = R * 2.15, x = -w / 2; if (ANIM_ERR.length) { ctx.fillStyle = '#ff6b6b'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⚠ ملفات anim/ ناقصة: ' + ANIM_ERR.join(','), 0, R * 1.3); }
   if (now - pokeT0 < 1.3) return aDraw(ctx, 'poke', (now - pokeT0) / 1.3 * 16, x, x, w, w);
   if (fingerNear && aOK('body') && aOK('eyes') && aOK('ring')) { // eyes follow the finger
     aDraw(ctx, 'body', 0, x, x, w, w); ctx.save(); ctx.translate(lx * R * .13, ly * R * .09); aDraw(ctx, 'eyes', 0, x, x, w, w); ctx.restore(); return aDraw(ctx, 'ring', 0, x, x, w, w);
