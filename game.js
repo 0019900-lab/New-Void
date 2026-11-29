@@ -87,7 +87,7 @@ let scr = 'menu', attempts = [], route = [], cur = [], frameN = 0, echo = null, 
 let G, W, H, lvl = 0, start = { x: 1, y: 1 }, goal = { x: 1, y: 1 };
 let P, state = 'play', deadT = 0, winT = 0, hitstop = 0, shake = 0, time = 0, runT = 0, started = false;
 let wsp = 0, deaths = 0, lvlDeaths = 0, jb = 0, cy = 0, wt = 0, wdir = 0, lock = 0, hintT = 7;
-const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(), hints = [], cracks = [], en = [], orbs = [], hz = [], wells = []; let boss = null; let curHint = null, shieldT = 0, shieldCD = 0, inv = 0, timeT = 0, timeCD = 0, blinkCD = 0, idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1, dj = false, gCD = 0, pCD = 0, iCD = 0, slowT = 0;
+const cam = { x: 0, y: 0 }, parts = [], trail = [], crumbs = [], dust = [], lit = new Set(), hints = [], cracks = [], en = [], orbs = [], hz = [], wells = []; let boss = null, mh = null, mhCD = 0; let curHint = null, shieldT = 0, shieldCD = 0, inv = 0, timeT = 0, timeCD = 0, blinkCD = 0, idle = 0, dashT = 0, dashCD = 0, canDash = true, dashDir = 1, dj = false, gCD = 0, pCD = 0, iCD = 0, slowT = 0;
 const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: .2 + Math.random() * .8 }));
 // ---------- Save slots (named games): each has its own deaths / stars / progress / achievements ----------
 let slot = ''; const SLOTS_KEY = 'void_slots', DEF_SLOT = 'اللاعب', slotKey = n => 'void_save_' + n;
@@ -104,7 +104,7 @@ function delSlot(n) { let l = readSlots().filter(x => x != n); if (!l.length) l 
 const sprite = new Image(); sprite.src = 'void.png';
 
 function load(i) {
-  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; goal = { x: -99, y: -99 };
+  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; mh = null; mhCD = 0; goal = { x: -99, y: -99 };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = G[y][x];
     if (ch == 'S') { start = { x, y }; G[y][x] = '.'; }
@@ -120,7 +120,7 @@ function load(i) {
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
   jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; pa.sp0 = performance.now() / 1000; dashT = 0; canDash = true; dj = false; gCD = 0; pCD = 0; iCD = 0; slowT = 0;
-  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
+  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; mh = null; mhCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
   orbs.length = 0; for (const e of en) { if (e.dead && e.dAt >= lit.size) e.dead = false; e.x = e.hx; e.y = e.hy; e.st = 0; e.tm = 0; e.cd = 1.2; e.dir = -1; if (e.t == 'q') { e.ph = Math.PI; e.y = e.hy - 5; } }
 }
 
@@ -150,7 +150,7 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 addEventListener('keydown', e => {
   if (e.repeat) return; keys[e.code] = 1; if (scr != 'game') return;
   if (['Space', 'ArrowUp', 'KeyW', 'KeyZ', 'KeyX'].includes(e.code)) press();
-  if (e.code == 'KeyR') die(true); if (e.code == 'ShiftLeft' || e.code == 'KeyK') inp.dp = true; if (e.code == 'KeyL' || e.code == 'KeyE') inp.sp = true; if (e.code == 'KeyT' || e.code == 'KeyQ') inp.tp = true; if (e.code == 'KeyB' || e.code == 'KeyV') inp.bp = true;
+  if (e.code == 'KeyR') die(true); if (e.code == 'ShiftLeft' || e.code == 'KeyK') inp.dp = true; if (e.code == 'KeyL' || e.code == 'KeyE') inp.sp = true; if (e.code == 'KeyT' || e.code == 'KeyQ') inp.tp = true; if (e.code == 'KeyB' || e.code == 'KeyV') inp.bp = true; if (e.code == 'KeyN' || e.code == 'KeyG') inp.hp = true;
 });
 addEventListener('keyup', e => { keys[e.code] = 0; if (['Space', 'ArrowUp', 'KeyW', 'KeyZ', 'KeyX'].includes(e.code)) inp.jump = jumpIds.size > 0; });
 const kbAx = () => ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0);
@@ -220,6 +220,7 @@ function update(dt) {
   if (inp.sp) { inp.sp = false; if (has('shield') && shieldCD <= 0 && shieldT <= 0) { shieldT = 4; sfx('shield'); abil('s'); burst(p.x + .4, p.y + .4, 14, '#7fe9ff', 6); } }
   if (inp.tp) { inp.tp = false; if (has('time') && timeCD <= 0 && timeT <= 0) { timeT = 3; sfx('time'); abil('t'); burst(p.x + .4, p.y + .4, 18, '#b79cff', 7); chat('time', .35, 2.4, 10); } }
   blinkCD -= dt; if (inp.bp) { inp.bp = false; if (has('blink') && blinkCD <= 0) doBlink(); }
+  mhCD -= dt; if (inp.hp) { inp.hp = false; if (has('minihole') && mhCD <= 0 && !mh) openMH(); } updMH(dt);
   if (p.on || wd) { canDash = true; dj = false; } dashCD -= dt;
   if (inp.dp) { inp.dp = false; if (has('dash') && canDash && dashCD <= 0 && dashT <= 0) { dashT = .16; canDash = false; dashCD = .35; dashDir = ax ? Math.sign(ax) : p.face; p.face = dashDir; squash(1.6, .55); shake = .15; burst(p.x + .4, p.y + .4, 12, '#5ee7ff', 8); tip('dash'); sfx('dash'); abil('d'); } }
   if (dashT > 0) { dashT -= dt; p.vx = dashDir * 24; p.vy = 0; trail.push({ x: p.x, y: p.y, a: .8 }); if (dashT <= 0) p.vx = dashDir * VMAX * 1.2; }
@@ -357,6 +358,26 @@ function buildCache() {
   tcache = document.createElement('canvas'); tcache.width = W * tcPPT; tcache.height = H * tcPPT; const c = tcache.getContext('2d'); c.scale(tcPPT, tcPPT);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const ch = G[y][x]; if (ch == '#') drawWall(c, x, y); else if (ch == '^') drawSpike(c, x, y); }
 }
+function openMH() { // mini black hole: opens ahead of Void, drags orbs/enemies in and eats them (saws are too heavy to be eaten)
+  const p = P, y = p.y + .4; let k = 3.4; while (k > 1 && S(p.x + .4 + p.face * k, y)) k -= .25;
+  mh = { x: p.x + .4 + p.face * k, y, t: 2.6, a: 0 }; mhCD = has('recharge') ? 4.5 : 7; burst(mh.x, mh.y, 26, '#c58cff', 8); shake = Math.max(shake, .15); squash(1.25, .8); sfx('time'); abil('h');
+}
+function updMH(dt) {
+  if (!mh) return; mh.a += dt; mh.t -= dt; const R = 4.4, eat = (x, y, r) => Math.hypot(x - mh.x, y - mh.y) < r;
+  for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; if (o.rf) continue; const dx = mh.x - o.x, dy = mh.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < R) { o.x += dx / d * (7 - d) * dt; o.y += dy / d * (7 - d) * dt; } if (d < .75) { burst(o.x, o.y, 8, '#c58cff', 4); orbs.splice(i, 1); } }
+  for (const e of en) { if (e.dead || e.t == 'q' || e.t == 'w') continue; const ex = e.x + .4, ey = e.y + .4, dx = mh.x - ex, dy = mh.y - ey, d = Math.hypot(dx, dy) || 1; if (d < R && e.t != 'k') { const nx = e.x + dx / d * 3.2 * dt, ny = e.y + dy / d * 3.2 * dt; if (!S(nx + .4, ey)) e.x = nx; if (e.t != 'e' && e.t != 'm' && !S(ex, ny + .4)) e.y = ny; } if (d < .85) { e.dead = true; e.dAt = lit.size; burst(ex, ey, 22, '#c58cff', 8); shake = Math.max(shake, .15); onKill(); } }
+  if (mh.t <= 0) { burst(mh.x, mh.y, 30, '#5ee7ff', 9); mh = null; }
+}
+function drawMH() {
+  if (!mh) return; const t = mh.a, life = mh.t, s = Math.min(1, t / .25) * Math.min(1, life / .3), R = 4.4;
+  ctx.save(); ctx.translate(mh.x, mh.y);
+  if (!lowfx) { const g = ctx.createRadialGradient(0, 0, .2, 0, 0, R); g.addColorStop(0, 'rgba(150,80,255,.38)'); g.addColorStop(1, 'rgba(150,80,255,0)'); ctx.fillStyle = g; ctx.fillRect(-R, -R, R * 2, R * 2); }
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let k = 0; k < 3; k++) { const ph = (t * 1.3 + k / 3) % 1, r = R * (1 - ph) * s; ctx.globalAlpha = Math.sin(ph * 3.1416) * .55; ctx.strokeStyle = k & 1 ? '#5ee7ff' : '#c58cff'; ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.rotate(t * 5);
+  for (let k = 0; k < 3; k++) { const a0 = k * 2.0944, r = (.62 + k * .08) * s; ctx.strokeStyle = ['#e8d2ff', '#9b6bff', '#5ee7ff'][k]; ctx.lineWidth = .09 - k * .02; ctx.beginPath(); ctx.arc(0, 0, r, a0, a0 + 1.7); ctx.stroke(); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#03000a'; ctx.beginPath(); ctx.arc(0, 0, .46 * s, 0, 6.283); ctx.fill(); ctx.restore();
+}
 function doBlink() { // wormhole blink: teleport up to 5 tiles (through thin walls) to the farthest free spot
   const p = P, d = inp.sax ? Math.sign(inp.sax) : (kbAx() || p.face), ok = x => !S(x + .05, p.y + .05) && !S(x + p.w - .05, p.y + .05) && !S(x + .05, p.y + p.h - .05) && !S(x + p.w - .05, p.y + p.h - .05);
   for (let k = 5; k >= 1; k -= .25) {
@@ -446,6 +467,7 @@ function updEnemies(dt) {
   }
 }
 function drawEnemies() {
+  drawMH();
   if (echo) { // approved echo animation: the clone steps out of a spacetime rift, smirks while talking, then steps back in (rift closes)
     const e = echo, t = e.t, f = e.lt != null ? 10 + Math.min(5, Math.floor((t - e.lt) / 1.1 * 6)) : t < .6 ? Math.floor(t / .6 * 3) : 3 + Math.floor(t * 8) % 7;
     ctx.save(); ctx.translate(e.rx, e.fy); ctx.scale(e.sd == -1 ? 1 : -1, 1); aDraw(ctx, 'echo', f, -.62, -VCY - VS * .5229, VS, VS); ctx.restore();
