@@ -316,15 +316,15 @@ function render() {
   for (const t of trail) { ctx.fillStyle = `rgba(140,100,255,${t.a * .22})`; ctx.beginPath(); ctx.arc(t.x + .4, t.y + .4, .28, 0, 6.283); ctx.fill(); }
   drawDashBeam();
   if (scr == 'game') {
-    const p = P, cx = p.x + p.w / 2, cyy = p.y + p.h / 2, glow = ctx.createRadialGradient(cx, cyy, .1, cx, cyy, .95); glow.addColorStop(0, 'rgba(110,70,255,.28)'); glow.addColorStop(1, 'rgba(110,70,255,0)'); if (!lowfx && state != 'dead') { ctx.fillStyle = glow; ctx.fillRect(cx - .95, cyy - .95, 1.9, 1.9); }
-    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .12); const [an, af, fl] = paPick(p), big = an == 'death' ? 1.4 : an == 'respawn' || an == 'win' ? 1.2 : 1, sq = an == 'run' || an == 'idle' || an == 'idle_alt' || an == 'look' ? 0 : .5;
+    const p = P, cx = p.x + p.w / 2, cyy = p.y + .8 - VCY, glow = ctx.createRadialGradient(cx, cyy, .1, cx, cyy, .95); glow.addColorStop(0, 'rgba(110,70,255,.28)'); glow.addColorStop(1, 'rgba(110,70,255,0)'); if (!lowfx && state != 'dead') { ctx.fillStyle = glow; ctx.fillRect(cx - .95, cyy - .95, 1.9, 1.9); }
+    ctx.save(); ctx.translate(cx, p.y + p.h); ctx.rotate(Math.max(-1, Math.min(1, p.vx / VMAX)) * .12); const [an, af, fl] = paPick(p), big = 1, sq = an == 'run' || an == 'idle' || an == 'idle_alt' || an == 'look' ? 0 : .5;
     let rs = 1; if (an == 'respawn') { const t = Math.min(1, pa.rsT || 0), c1 = 1.7, e = 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); rs = .55 + .45 * e; ctx.globalAlpha = Math.min(1, t * 3.5); }
     ctx.scale((1 + (p.sx - 1) * sq) * p.face * big * rs, (1 + (p.sy - 1) * sq) * big * rs); if (fl) ctx.scale(fl * p.face, 1); if (an == 'wall') ctx.translate(WALL_SHIFT, 0);
     if (an == 'run') ctx.translate(0, -Math.abs(Math.sin((pa.rp || 0) * Math.PI / 8)) * .07);
-    if (dashT > 0) ctx.scale(1.18, .9); // body stretches along the dash
-    if (aDraw(ctx, an, af, -VS * .4926, -VCY - VS * .5229, VS, VS)) { } else if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
+    if (dashT > 0 && drawDashBody(ctx)) { } else if (aDraw(ctx, an, af, -VS * .4926, -VCY - VS * .5229, VS, VS)) { } else if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
     else { ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, -.4, .4, 0, 6.283); ctx.fill(); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(-.2, -.5, .12, .16); ctx.fillRect(.08, -.5, .12, .16); }
     ctx.globalAlpha = 1; ctx.restore();
+    if (state != 'dead') drawTimeFx(cx, cyy, time);
   }
   drawFx();
   for (const q of parts) { ctx.globalAlpha = Math.max(0, q.l * 1.6); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, q.s, q.s); } ctx.globalAlpha = 1;
@@ -442,7 +442,7 @@ function drawEnemies() {
     const e = echo, t = e.t, f = e.lt != null ? 10 + Math.min(5, Math.floor((t - e.lt) / 1.1 * 6)) : t < .6 ? Math.floor(t / .6 * 3) : 3 + Math.floor(t * 8) % 7;
     ctx.save(); ctx.translate(e.rx, e.fy); ctx.scale(e.sd == -1 ? 1 : -1, 1); aDraw(ctx, 'echo', f, -.62, -VCY - VS * .5229, VS, VS); ctx.restore();
   }
-  if (shieldT > 0 && state != 'dead') { const cx = P.x + .4, cy = P.y + .4, bl = shieldT < 1 ? .5 + .5 * Math.sin(time * 30) : 1, g = ctx.createRadialGradient(cx, cy, .3, cx, cy, .95); g.addColorStop(0, 'rgba(127,233,255,.05)'); g.addColorStop(1, 'rgba(127,233,255,.45)'); ctx.globalAlpha = bl; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, .95, 0, 6.283); ctx.fill(); ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = .05; ctx.stroke(); ctx.globalAlpha = 1; }
+  if (shieldT > 0 && state != 'dead') drawShield(P.x + .4, P.y + .8 - VCY, time);
   if (boss && !boss.gone) {
     ctx.save(); ctx.translate(boss.x + .4 + (boss.dead ? (Math.random() - .5) * .3 : 0), boss.y + .4 + (boss.dead ? (Math.random() - .5) * .3 : 0)); ctx.globalAlpha = boss.inv > 0 && Math.sin(time * 40) > 0 ? .35 : 1;
     ctx.fillStyle = boss.k == 'Y' ? '#252a55' : boss.k == 'A' ? '#0f2e4a' : '#1a0b33'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, 6.283); ctx.fill();

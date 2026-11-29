@@ -105,10 +105,10 @@ function menuRender() {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.shadowColor = '#8a4dff'; ctx.shadowBlur = lowfx ? 0 : 26; ctx.fillStyle = '#f1e8ff'; ch.forEach((c, i) => { ctx.fillText(c, tx, CH * .13); tx += ws[i] + sp; }); ctx.shadowBlur = 0; ctx.direction = 'rtl';
   // Void
   const glow = ctx.createRadialGradient(cx, cy, R * .3, cx, cy, R * 1.7); glow.addColorStop(0, 'rgba(120,70,255,.5)'); glow.addColorStop(1, 'rgba(120,70,255,0)'); ctx.fillStyle = glow; ctx.fillRect(cx - R * 1.8, cy - R * 1.8, R * 3.6, R * 3.6);
-  const s = sq * Math.cos((1 - sq) * 14), blink = (now % 3.7) < .12 ? .82 : 1;
-  ctx.save(); ctx.translate(cx + lx * R * .12, cy + ly * R * .08 + Math.sin(now * 2) * R * .04); ctx.rotate(lx * .05); ctx.scale(1 + s * .3, (1 - s * .3) * blink);
+  const s = sq * Math.cos((1 - sq) * 14), blink = 1;
+  ctx.save(); ctx.translate(cx + lx * R * .04, cy + ly * R * .03 + Math.sin(now * 1.4) * R * .012); ctx.rotate(lx * .015); ctx.scale(1 + s * .1, (1 - s * .1) * blink);
   if (!menuVoid(R, lx, ly, now, now - mp.t < 3) && sprite.complete && sprite.naturalWidth) { const w = R * 2, h = w * sprite.naturalHeight / sprite.naturalWidth; ctx.drawImage(sprite, -w / 2, -h / 2, w, h); } ctx.restore();
-  if (menuBub) { ctx.globalAlpha = Math.min(1, (menuBub.u - now) * 3); drawBubble(menuBub.t, cx, cy - R * 1.05); ctx.globalAlpha = 1; }
+  if (menuBub) { ctx.globalAlpha = Math.min(1, (menuBub.u - now) * 3); drawBubble(menuBub.t, cx, cy - R * 1.3); ctx.globalAlpha = 1; }
   // buttons (right column)
   const w = Math.min(CW * .4, 340), x = CW * .73 - w / 2, ph = CH * .19, gap = 8, sw = (w - gap * 2) / 3, sh = CH * .12;
   uiBtn(x, CH * .3, w, ph, '', startPlay, { primary: 1 }); txt('▶  ابدأ', x + w / 2, CH * .3 + ph * .38, ph * .36, '#fff'); fitTxt('ملف: ' + slot, x + w / 2, CH * .3 + ph * .75, w - 30, ph * .2, '#cfe9ff', 'center', false);

@@ -48,7 +48,7 @@ function drawFx() { // one-shot effects (dash streak, wormhole rift) in world sp
   }
 }
 function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
-  const w = R * 2.15, x = -w / 2; if (ANIM_ERR.length) { ctx.fillStyle = '#ff6b6b'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⚠ ملفات anim/ ناقصة: ' + ANIM_ERR.join(','), 0, R * 1.3); }
+  const w = R * 2.9, x = -w / 2; if (ANIM_ERR.length) { ctx.fillStyle = '#ff6b6b'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⚠ ملفات anim/ ناقصة: ' + ANIM_ERR.join(','), 0, R * 1.3); }
   if (now - pokeT0 < 1.3) return aDraw(ctx, 'poke', (now - pokeT0) / 1.3 * 16, x, x, w, w);
   if (fingerNear && aOK('body') && aOK('eyes') && aOK('ring')) { // eyes follow the finger
     aDraw(ctx, 'body', 0, x, x, w, w); ctx.save(); ctx.translate(lx * R * .13, ly * R * .09); aDraw(ctx, 'eyes', 0, x, x, w, w); ctx.restore(); return aDraw(ctx, 'ring', 0, x, x, w, w);
@@ -82,4 +82,39 @@ function drawDashBeamProc() { // procedural dash: a tapered energy beam that str
     const rA = Math.min(1, age / .22); if (rA < 1) { ctx.strokeStyle = 'rgba(160,240,255,' + (.8 * (1 - rA)) + ')'; ctx.lineWidth = .07 * (1 - rA) + .01; ctx.beginPath(); ctx.ellipse(e.x0, y, .25 + rA * .7, .45 + rA * .9, 0, 0, 6.283); ctx.stroke(); }
     ctx.restore();
   }
+}
+
+const FDH = [[139.5, 138.3], [149, 130], [160, 132.3], [161, 129.9], [160, 127.3], [153, 124.1]]; // head anchor per original fx_dash frame (stretched-face frames)
+const SC = 1.3;
+function drawDashBody(c) { // Void's own stretched dash frames (original fx_dash sheet), replaces the run pose while dashing
+  if (!aOK('fx_dash')) return false; const t = 1 - Math.max(0, dashT) / .16, f = t < .12 ? 0 : Math.min(5, 1 + Math.floor((t - .12) / .88 * 5)), h = FDH[f], im = ANIM.fx_dash.im, fw = im.naturalWidth / 4, fh = im.naturalHeight / 2;
+  c.drawImage(im, (f % 4) * fw, ((f / 4) | 0) * fh, fw, fh, -SC * VS * h[0] / 256, -VCY - SC * VS * h[1] / 256, SC * VS, SC * VS); return true;
+}
+function drawShield(cx, cy, t) { // bubble shield centred on Void's body: rim, rotating glints, specular, orbiting sparks, activation pulse
+  const low = typeof lowfx !== 'undefined' && lowfx, R = 1.0 * (1 + Math.sin(t * 3) * .025), age = 4 - shieldT, bl = shieldT < 1 ? .55 + .45 * Math.sin(t * 30) : 1;
+  ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha = bl;
+  const g = ctx.createRadialGradient(0, 0, R * .25, 0, 0, R); g.addColorStop(0, 'rgba(127,233,255,0)'); g.addColorStop(.65, 'rgba(127,233,255,.08)'); g.addColorStop(.92, 'rgba(127,233,255,.34)'); g.addColorStop(1, 'rgba(215,250,255,.6)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fill(); ctx.strokeStyle = 'rgba(190,246,255,.85)'; ctx.lineWidth = .045; ctx.stroke();
+  if (!low) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) { const a0 = t * 1.7 + i * 3.14159; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = .06; ctx.beginPath(); ctx.arc(0, 0, R * .97, a0, a0 + .9); ctx.stroke(); ctx.strokeStyle = 'rgba(140,230,255,.45)'; ctx.lineWidth = .03; ctx.beginPath(); ctx.arc(0, 0, R * .88, -a0 * .7, -a0 * .7 + 1.4); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(0, 0, R * .8, -2.55, -2.0); ctx.stroke(); ctx.lineWidth = .035; ctx.beginPath(); ctx.arc(0, 0, R * .8, -1.8, -1.65); ctx.stroke();
+    for (let i = 0; i < 5; i++) { const an = t * .9 + i * 1.2566, tw = .5 + .5 * Math.sin(t * 6 + i * 2), sx = Math.cos(an) * R * .97, sy = Math.sin(an) * R * .97, s = .035 + .03 * tw; ctx.fillStyle = 'rgba(235,252,255,' + (.5 + .5 * tw) + ')'; ctx.beginPath(); ctx.moveTo(sx, sy - s * 1.8); ctx.lineTo(sx + s, sy); ctx.lineTo(sx, sy + s * 1.8); ctx.lineTo(sx - s, sy); ctx.closePath(); ctx.fill(); }
+  }
+  if (age < .45) { const k = age / .45; ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#bff6ff'; ctx.lineWidth = .08 * (1 - k) + .02; ctx.beginPath(); ctx.arc(0, 0, R * (.5 + 1.2 * k), 0, 6.283); ctx.stroke(); }
+  ctx.restore();
+}
+function drawTimeFx(cx, cy, t) { // slow-time: clock ring + hands, ripples and drifting sand around Void
+  if (!(timeT > 0)) return; const low = typeof lowfx !== 'undefined' && lowfx, age = 3 - timeT, fade = Math.min(1, timeT * 2.5, age * 6 + .2), R = .98;
+  ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha = fade; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(217,194,255,.8)'; ctx.lineWidth = .035; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.stroke();
+  for (let i = 0; i < 12; i++) { const a = i * .5236 - t * .35, big = i % 3 == 0, r0 = R - (big ? .14 : .08), r1 = R; ctx.strokeStyle = big ? 'rgba(255,211,107,.95)' : 'rgba(217,194,255,.7)'; ctx.lineWidth = big ? .05 : .03; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.stroke(); }
+  const ha = -t * .8 - 1.57, hb = -t * .1 - 1.57; ctx.strokeStyle = 'rgba(255,225,140,.95)'; ctx.lineWidth = .05; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ha) * R * .8, Math.sin(ha) * R * .8); ctx.stroke(); ctx.lineWidth = .06; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(hb) * R * .5, Math.sin(hb) * R * .5); ctx.stroke();
+  if (!low) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 2; i++) { const ph = (t * .55 + i * .5) % 1; ctx.globalAlpha = fade * (1 - ph) * .7; ctx.strokeStyle = 'rgba(160,120,255,1)'; ctx.lineWidth = .05 * (1 - ph) + .01; ctx.beginPath(); ctx.arc(0, 0, R * (.55 + ph * 1.1), 0, 6.283); ctx.stroke(); }
+    for (let i = 0; i < 9; i++) { const ph = (t * .3 + i / 9) % 1, x = Math.sin(i * 2.4 + t * .8) * .55, y = .85 - ph * 1.7; ctx.globalAlpha = fade * Math.sin(ph * 3.1416) * .9; ctx.fillStyle = i % 2 ? '#ffe08a' : '#d9c2ff'; ctx.fillRect(x - .025, y - .025, .05, .05); }
+    if (age < .5) { const k = age / .5; ctx.globalAlpha = (1 - k) * .9; ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = .1 * (1 - k) + .02; ctx.beginPath(); ctx.arc(0, 0, .6 + k * 3, 0, 6.283); ctx.stroke(); }
+  }
+  ctx.restore();
 }
