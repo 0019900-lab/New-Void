@@ -106,7 +106,7 @@ function delSlot(n) { let l = readSlots().filter(x => x != n); if (!l.length) l 
 const sprite = new Image(); sprite.src = 'void.png';
 
 function load(i) {
-  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; mh = null; mp = null; mhCD = 0; goal = { x: -99, y: -99 };
+  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; mh = null; mseed = null; mhCD = 0; goal = { x: -99, y: -99 };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = G[y][x];
     if (ch == 'S') { start = { x, y }; G[y][x] = '.'; }
@@ -122,7 +122,7 @@ function load(i) {
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
   jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; pa.sp0 = performance.now() / 1000; dashT = 0; canDash = true; dj = false; gCD = 0; pCD = 0; iCD = 0; slowT = 0;
-  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; mh = null; mp = null; mhCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
+  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; mh = null; mseed = null; mhCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
   orbs.length = 0; for (const e of en) { if (e.dead && e.dAt >= lit.size) e.dead = false; e.x = e.hx; e.y = e.hy; e.st = 0; e.tm = 0; e.cd = 1.2; e.dir = -1; if (e.t == 'q') { e.ph = Math.PI; e.y = e.hy - 5; } }
 }
 
@@ -131,7 +131,7 @@ const inp = { sax: 0, jump: false, jp: false, dp: false, sp: false, tp: false, b
 const press = () => { inp.jump = true; inp.jp = true; };
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); cv.setPointerCapture(e.pointerId);
-  if (scr != 'game') return uiDown(e.clientX, e.clientY); if (abCard) { if (performance.now() - abCard.t0 > 600) { seenAb(abCard.k, 1); abCard = null; } return; } if (comicOn()) return comicTap(e.clientX, e.clientY); if (e.clientX > CW - 64 && e.clientY < 64) { openSettings('game'); return; }
+  if (scr != 'game') return uiDown(e.clientX, e.clientY); if (newAb) { if (performance.now() - newAb.t0 > 600) { seenAb(newAb.k, 1); newAb = null; } return; } if (comicOn()) return comicTap(e.clientX, e.clientY); if (e.clientX > CW - 64 && e.clientY < 64) { openSettings('game'); return; }
   if (e.clientX < CW / 2 && !stick) stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
   else { const k = btnHit(e.clientX, e.clientY); if (k >= 0) { inp[AB[actList()[k]].key] = true; btnFlash[k] = 1; vib(12); } else { jumpIds.add(e.pointerId); press(); } }
 });
@@ -177,10 +177,10 @@ function camTarget() {
 }
 function squash(sx, sy) { P.sx = sx; P.sy = sy; }
 
-let abCard = null, abPend = null;
+let newAb = null, newAbPend = null;
 function seenAb(k, set) { try { const s = JSON.parse(localStorage.getItem('void_seen_ab') || '{}'); if (set) { s[k] = 1; localStorage.setItem('void_seen_ab', JSON.stringify(s)); } return !!s[k]; } catch (er) { return false; } }
 function drawAbCard() { // 'new ability acquired' card: pauses the game until tapped, says how Void got it
-  if (!abCard) return; const a = AB[abCard.k], age = Math.min(1, (performance.now() - abCard.t0) / 450), cx = CW / 2, f = Math.max(14, CH * .04);
+  if (!newAb) return; const a = AB[newAb.k], age = Math.min(1, (performance.now() - newAb.t0) / 450), cx = CW / 2, f = Math.max(14, CH * .04);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.save(); ctx.fillStyle = 'rgba(6,2,20,' + (.82 * age) + ')'; ctx.fillRect(0, 0, CW, CH); ctx.globalAlpha = age;
   const g = ctx.createRadialGradient(cx, CH * .34, 5, cx, CH * .34, CH * .4); g.addColorStop(0, a.col + '88'); g.addColorStop(1, a.col + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
   txt('✦ قدرة جديدة اكتسبتها ✦', cx, CH * .12, f * 1.3, PAL.gold); ctx.font = (CH * .17 * (1 + (1 - age) * .5)) + 'px system-ui'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(a.i, cx, CH * .34); ctx.direction = 'rtl';
@@ -193,7 +193,7 @@ function lookTarget(p) { // nearest enemy / boss / orb / well / spike to look at
   return best ? { x: best[0] - px, y: best[1] - py } : null;
 }
 function update(dt) {
-  if (!abCard && abPend && !comicOn() && state == 'play') { abCard = { k: abPend, t0: performance.now() }; abPend = null; } if (abCard) return;
+  if (!newAb && newAbPend && !comicOn() && state == 'play') { newAb = { k: newAbPend, t0: performance.now() }; newAbPend = null; } if (newAb) return;
   if (comicOn()) return; talkUpdate(dt); if (resumeT > 0) { resumeT -= dt; return; }
   time += dt; if (hintT > 0) hintT -= dt;
   if (shake > 0) shake -= dt;
@@ -238,7 +238,7 @@ function update(dt) {
   if (inp.sp) { inp.sp = false; if (has('shield') && shieldCD <= 0 && shieldT <= 0) { shieldT = 4; sfx('shield'); abil('s'); burst(p.x + .4, p.y + .4, 14, '#7fe9ff', 6); } }
   if (inp.tp) { inp.tp = false; if (has('time') && timeCD <= 0 && timeT <= 0) { timeT = 3; sfx('time'); abil('t'); burst(p.x + .4, p.y + .4, 18, '#b79cff', 7); chat('time', .35, 2.4, 10); } }
   blinkCD -= dt; if (inp.bp) { inp.bp = false; if (has('blink') && blinkCD <= 0) doBlink(); }
-  mhCD -= dt; if (inp.hp) { inp.hp = false; if (has('minihole') && mhCD <= 0 && !mh && !mp) openMH(); } updMH(dt);
+  mhCD -= dt; if (inp.hp) { inp.hp = false; if (has('minihole') && mhCD <= 0 && !mh && !mseed) openMH(); } updMH(dt);
   if (p.on || wd) { canDash = true; dj = false; } dashCD -= dt;
   if (inp.dp) { inp.dp = false; if (has('dash') && canDash && dashCD <= 0 && dashT <= 0) { dashT = .16; canDash = false; dashCD = .35; dashDir = ax ? Math.sign(ax) : p.face; p.face = dashDir; squash(1.6, .55); shake = .15; burst(p.x + .4, p.y + .4, 12, '#5ee7ff', 8); tip('dash'); sfx('dash'); abil('d'); } }
   if (dashT > 0) { dashT -= dt; p.vx = dashDir * 24; p.vy = 0; trail.push({ x: p.x, y: p.y, a: .8 }); if (dashT <= 0) p.vx = dashDir * VMAX * 1.2; }
@@ -376,18 +376,18 @@ function buildCache() {
   tcache = document.createElement('canvas'); tcache.width = W * tcPPT; tcache.height = H * tcPPT; const c = tcache.getContext('2d'); c.scale(tcPPT, tcPPT);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const ch = G[y][x]; if (ch == '#') drawWall(c, x, y); else if (ch == '^') drawSpike(c, x, y); }
 }
-let mp = null; // thrown seed of the mini black hole
+let mseed = null; // thrown seed of the mini black hole
 function openMH() { // Void spits a dark seed from his own body; it flies in an arc and opens the hole where it lands / hits something
-  const p = P; mp = { x: p.x + .4 + p.face * .45, y: p.y + .5, vx: p.face * 15, vy: -4.2, t: 0 }; mhCD = has('recharge') ? 4.5 : 7; squash(1.35, .72); burst(mp.x, mp.y, 16, '#c58cff', 7); shake = Math.max(shake, .1); sfx('time'); abil('h');
+  const p = P; mseed = { x: p.x + .4 + p.face * .45, y: p.y + .5, vx: p.face * 15, vy: -4.2, t: 0 }; mhCD = has('recharge') ? 4.5 : 7; squash(1.35, .72); burst(mseed.x, mseed.y, 16, '#c58cff', 7); shake = Math.max(shake, .1); sfx('time'); abil('h');
 }
 function openHole(x, y) { mh = { x, y, t: 3.2, a: 0, bit: 0 }; burst(x, y, 40, '#c58cff', 11); burst(x, y, 24, '#5ee7ff', 8); shake = Math.max(shake, .3); sfx('boom'); }
 function updMH(dt) {
-  if (mp) {
-    mp.t += dt; mp.vy += 9 * dt; const nx = mp.x + mp.vx * dt, ny = mp.y + mp.vy * dt; let hit = S(nx, ny) || mp.t > .8 || Math.abs(nx - P.x) > 10;
+  if (mseed) {
+    mseed.t += dt; mseed.vy += 9 * dt; const nx = mseed.x + mseed.vx * dt, ny = mseed.y + mseed.vy * dt; let hit = S(nx, ny) || mseed.t > .8 || Math.abs(nx - P.x) > 10;
     for (const e of en) if (!e.dead && Math.hypot(nx - e.x - .4, ny - e.y - .4) < .85) hit = true;
     for (const o of orbs) if (!o.rf && Math.hypot(nx - o.x, ny - o.y) < .6) hit = true;
     if (boss && !boss.dead && Math.hypot(nx - boss.x - .4, ny - boss.y - .4) < 1.4) hit = true;
-    if (hit) { const x = mp.x, y = mp.y; mp = null; openHole(x, y); } else { parts.push({ x: mp.x, y: mp.y, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, l: .35, c: Math.random() < .5 ? '#c58cff' : '#5ee7ff', s: .08 }); mp.x = nx; mp.y = ny; }
+    if (hit) { const x = mseed.x, y = mseed.y; mseed = null; openHole(x, y); } else { parts.push({ x: mseed.x, y: mseed.y, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, l: .35, c: Math.random() < .5 ? '#c58cff' : '#5ee7ff', s: .08 }); mseed.x = nx; mseed.y = ny; }
   }
   if (!mh) return; mh.a += dt; mh.t -= dt; const R = 5.2;
   for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; if (o.rf) continue; const dx = mh.x - o.x, dy = mh.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < R) { const f = (R + 3 - d) * 1.5; o.x += dx / d * f * dt; o.y += dy / d * f * dt; } if (d < 1.05) { burst(o.x, o.y, 8, '#c58cff', 4); orbs.splice(i, 1); } }
@@ -397,7 +397,7 @@ function updMH(dt) {
 }
 function drawMH() {
   const low = typeof lowfx !== 'undefined' && lowfx;
-  if (mp) { ctx.save(); ctx.translate(mp.x, mp.y); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, 0, .05, 0, 0, .7); g.addColorStop(0, 'rgba(197,140,255,.9)'); g.addColorStop(1, 'rgba(197,140,255,0)'); ctx.fillStyle = g; ctx.fillRect(-.7, -.7, 1.4, 1.4); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#03000a'; ctx.beginPath(); ctx.arc(0, 0, .2, 0, 6.283); ctx.fill(); ctx.rotate(time * 14); ctx.strokeStyle = '#e8d2ff'; ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(0, 0, .27, 0, 4); ctx.stroke(); ctx.restore(); }
+  if (mseed) { ctx.save(); ctx.translate(mseed.x, mseed.y); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, 0, .05, 0, 0, .7); g.addColorStop(0, 'rgba(197,140,255,.9)'); g.addColorStop(1, 'rgba(197,140,255,0)'); ctx.fillStyle = g; ctx.fillRect(-.7, -.7, 1.4, 1.4); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#03000a'; ctx.beginPath(); ctx.arc(0, 0, .2, 0, 6.283); ctx.fill(); ctx.rotate(time * 14); ctx.strokeStyle = '#e8d2ff'; ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(0, 0, .27, 0, 4); ctx.stroke(); ctx.restore(); }
   if (!mh) return; const t = mh.a, s = Math.min(1, t / .22) * Math.min(1, mh.t / .35), R = 5.2;
   ctx.save(); ctx.translate(mh.x, mh.y);
   if (!low) { const g = ctx.createRadialGradient(0, 0, .3, 0, 0, R); g.addColorStop(0, 'rgba(2,0,10,' + (.55 * s) + ')'); g.addColorStop(.5, 'rgba(70,20,150,' + (.22 * s) + ')'); g.addColorStop(1, 'rgba(70,20,150,0)'); ctx.fillStyle = g; ctx.fillRect(-R, -R, R * 2, R * 2); }
