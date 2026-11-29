@@ -378,9 +378,9 @@ function buildCache() {
 }
 let mseed = null; // thrown seed of the mini black hole
 function openMH() { // Void spits a dark seed from his own body; it flies in an arc and opens the hole where it lands / hits something
-  const p = P; mseed = { x: p.x + .4 + p.face * .45, y: p.y + .5, vx: p.face * 15, vy: -4.2, t: 0 }; mhCD = has('recharge') ? 4.5 : 7; squash(1.35, .72); burst(mseed.x, mseed.y, 16, '#c58cff', 7); shake = Math.max(shake, .1); sfx('time'); abil('h');
+  const p = P; mseed = { x: p.x + .4 + p.face * .45, y: p.y + .5, vx: p.face * 15, vy: -4.2, t: 0 }; mhCD = has('recharge') ? 4 : 6; squash(1.35, .72); burst(mseed.x, mseed.y, 16, '#c58cff', 7); shake = Math.max(shake, .1); sfx('time'); abil('h');
 }
-function openHole(x, y) { mh = { x, y, t: 3.2, a: 0, bit: 0 }; burst(x, y, 40, '#c58cff', 11); burst(x, y, 24, '#5ee7ff', 8); shake = Math.max(shake, .3); sfx('boom'); }
+function openHole(x, y) { mh = { x, y, t: 1.8, a: 0, bit: 0 }; burst(x, y, 26, '#c58cff', 8); burst(x, y, 14, '#5ee7ff', 6); shake = Math.max(shake, .2); sfx('boom'); }
 function updMH(dt) {
   if (mseed) {
     mseed.t += dt; mseed.vy += 9 * dt; const nx = mseed.x + mseed.vx * dt, ny = mseed.y + mseed.vy * dt; let hit = S(nx, ny) || mseed.t > .8 || Math.abs(nx - P.x) > 10;
@@ -389,17 +389,17 @@ function updMH(dt) {
     if (boss && !boss.dead && Math.hypot(nx - boss.x - .4, ny - boss.y - .4) < 1.4) hit = true;
     if (hit) { const x = mseed.x, y = mseed.y; mseed = null; openHole(x, y); } else { parts.push({ x: mseed.x, y: mseed.y, vx: (Math.random() - .5) * 2, vy: (Math.random() - .5) * 2, l: .35, c: Math.random() < .5 ? '#c58cff' : '#5ee7ff', s: .08 }); mseed.x = nx; mseed.y = ny; }
   }
-  if (!mh) return; mh.a += dt; mh.t -= dt; const R = 5.2;
-  for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; if (o.rf) continue; const dx = mh.x - o.x, dy = mh.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < R) { const f = (R + 3 - d) * 1.5; o.x += dx / d * f * dt; o.y += dy / d * f * dt; } if (d < 1.05) { burst(o.x, o.y, 8, '#c58cff', 4); orbs.splice(i, 1); } }
-  for (const e of en) { if (e.dead || e.t == 'q' || e.t == 'w') continue; const ex = e.x + .4, ey = e.y + .4, dx = mh.x - ex, dy = mh.y - ey, d = Math.hypot(dx, dy) || 1; if (d < R && e.t != 'k') { const nx = e.x + dx / d * 6 * dt, ny = e.y + dy / d * 6 * dt; if (!S(nx + .4, ey)) e.x = nx; if (e.t != 'e' && e.t != 'm' && !S(ex, ny + .4)) e.y = ny; } if (d < 1.2) { e.dead = true; e.dAt = lit.size; burst(ex, ey, 22, '#c58cff', 8); shake = Math.max(shake, .15); onKill(); } }
-  if (boss && !boss.dead && !mh.bit && boss.inv <= 0 && Math.hypot(boss.x + .4 - mh.x, boss.y + .4 - mh.y) < 2.2) { mh.bit = 1; hurtBoss(); }
+  if (!mh) return; mh.a += dt; mh.t -= dt; const R = 3.2;
+  for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; if (o.rf) continue; const dx = mh.x - o.x, dy = mh.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < R) { const f = (R + 3 - d) * 1.5; o.x += dx / d * f * dt; o.y += dy / d * f * dt; } if (d < .8) { burst(o.x, o.y, 8, '#c58cff', 4); orbs.splice(i, 1); } }
+  for (const e of en) { if (e.dead || e.t == 'q' || e.t == 'w') continue; const ex = e.x + .4, ey = e.y + .4, dx = mh.x - ex, dy = mh.y - ey, d = Math.hypot(dx, dy) || 1; if (d < R && e.t != 'k') { const nx = e.x + dx / d * 6 * dt, ny = e.y + dy / d * 6 * dt; if (!S(nx + .4, ey)) e.x = nx; if (e.t != 'e' && e.t != 'm' && !S(ex, ny + .4)) e.y = ny; } if (d < .9) { e.dead = true; e.dAt = lit.size; burst(ex, ey, 22, '#c58cff', 8); shake = Math.max(shake, .15); onKill(); } }
+  if (boss && !boss.dead && !mh.bit && boss.inv <= 0 && Math.hypot(boss.x + .4 - mh.x, boss.y + .4 - mh.y) < 1.5) { mh.bit = 1; hurtBoss(); }
   if (mh.t <= 0) { burst(mh.x, mh.y, 34, '#5ee7ff', 10); mh = null; }
 }
 function drawMH() {
   const low = typeof lowfx !== 'undefined' && lowfx;
   if (mseed) { ctx.save(); ctx.translate(mseed.x, mseed.y); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, 0, .05, 0, 0, .7); g.addColorStop(0, 'rgba(197,140,255,.9)'); g.addColorStop(1, 'rgba(197,140,255,0)'); ctx.fillStyle = g; ctx.fillRect(-.7, -.7, 1.4, 1.4); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#03000a'; ctx.beginPath(); ctx.arc(0, 0, .2, 0, 6.283); ctx.fill(); ctx.rotate(time * 14); ctx.strokeStyle = '#e8d2ff'; ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(0, 0, .27, 0, 4); ctx.stroke(); ctx.restore(); }
-  if (!mh) return; const t = mh.a, s = Math.min(1, t / .22) * Math.min(1, mh.t / .35), R = 5.2;
-  ctx.save(); ctx.translate(mh.x, mh.y);
+  if (!mh) return; const t = mh.a, s = Math.min(1, t / .22) * Math.min(1, mh.t / .3), R = 5.2;
+  ctx.save(); ctx.translate(mh.x, mh.y); ctx.scale(.62, .62);
   if (!low) { const g = ctx.createRadialGradient(0, 0, .3, 0, 0, R); g.addColorStop(0, 'rgba(2,0,10,' + (.55 * s) + ')'); g.addColorStop(.5, 'rgba(70,20,150,' + (.22 * s) + ')'); g.addColorStop(1, 'rgba(70,20,150,0)'); ctx.fillStyle = g; ctx.fillRect(-R, -R, R * 2, R * 2); }
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (let k = 0; k < 4; k++) { const ph = (t * 1.1 + k / 4) % 1, r = R * (1 - ph) * s; ctx.globalAlpha = Math.sin(ph * 3.1416) * .6; ctx.strokeStyle = k & 1 ? '#5ee7ff' : '#c58cff'; ctx.lineWidth = .06 * (1 - ph) + .02; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke(); }
