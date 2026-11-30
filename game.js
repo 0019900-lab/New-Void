@@ -63,11 +63,11 @@ const PAT = {
   skybridge: (x, v) => [[x + 1, 10, 19, 1, '^'], [x + 1, 8, 3, 1, '#'], [x + 7, v == 1 ? 7 : 8, 3, 1, '#'], [x + 13, 8, 3, 1, '#'], [x + 18, 8, 3, 1, '#'], [x + 5, 9, 1, 1, 'q'], [x + 11, 9, 1, 1, 'q']],
   lasergauntlet: (x, v) => v == 1 ? [4, 7, 10, 13, 16, 19].map(d => [x + d, 1, 1, 9, 'j']) : [4, 8, 12, 16, 20].map(d => [x + d, 1, 1, 9, 'j']),
   rooftop: (x, v) => [[x + 1, 10, 18, 1, '^'], [x + 2, 9, 1, 1, 'c'], [x + 5, v == 1 ? 8 : 9, 1, 1, 'c'], [x + 8, 9, 1, 1, 'c'], [x + 11, v == 1 ? 8 : 9, 1, 1, 'c'], [x + 14, 9, 1, 1, 'c'], [x + 17, 9, 1, 1, 'c'], [x + 8, 3, 1, 1, 'm'], [x + 15, 3, 1, 1, 'm']],
-  skylift: x => [[x + 2, 2, 2, 8, 'U'], [x + 5, 3, 7, 1, '#'], [x + 9, 2, 1, 1, 'e'], [x + 12, 10, 2, 1, '^']],
+  skylift: x => [[x + 2, 2, 2, 8, 'U'], [x + 4, 4, 1, 6, 'g'], [x + 4, 3, 10, 1, '#'], [x + 9, 2, 1, 1, 'e'], [x + 5, 10, 9, 1, '^']], // v36: a dark-matter pillar blocks the ground path, so the wind lift to the star's bridge is the only way (spikes under the bridge)
   // ---- v35: vertical variety + breather ----
-  terrace: (x, v) => [[x + 2, 9, 2, 1, '#'], [x + 4, 8, 2, 1, '#'], [x + 6, 7, 2, 1, '#'], [x + (v == 1 ? 8 : 8), 6, v == 1 ? 4 : 5, 1, '#'], [x + (v == 1 ? 9 : 10), 5, 1, 1, 'e'], [x + (v == 1 ? 12 : 13), 7, 2, 1, '#'], [x + (v == 1 ? 14 : 15), 8, 2, 1, '#'], [x + 9, 10, 4, 1, '^']],
+  terrace: (x, v) => v == 1 ? [[x + 2, 9, 2, 1, '#'], [x + 4, 8, 2, 1, '#'], [x + 6, 7, 2, 1, '#'], [x + 8, 6, 1, 1, '#'], [x + 9, 6, 4, 1, 'c'], [x + 10, 5, 1, 1, 'e'], [x + 13, 7, 2, 1, '#'], [x + 15, 8, 2, 1, '#'], [x + 9, 10, 5, 1, '^']] : [[x + 2, 9, 2, 1, '#'], [x + 4, 8, 2, 1, '#'], [x + 6, 7, 2, 1, '#'], [x + 8, 6, 1, 1, '#'], [x + 9, 6, 5, 1, 'c'], [x + 11, 5, 1, 1, 'e'], [x + 14, 7, 2, 1, '#'], [x + 16, 8, 1, 1, '#'], [x + 9, 10, 6, 1, '^']], // v36: the plateau under the star crumbles when you stand on it, with spikes below
   lowroof: (x, v) => [[x + 1, 1, 16, 6, '#'], [x + (v == 1 ? 5 : 4), 9, 1, 1, 'e'], [x + 8, 7, 1, 3, 'j'], [x + 13, 9, 1, 1, 'e'], [x + (v == 1 ? 11 : 10), 10, 2, 1, '^']],
-  breather: x => [[x + 2, 7, 3, 1, '#'], [x + 6, 6, 3, 1, '#'], [x + 3, 9, 1, 1, 'b']],
+  breather: x => [[x + 2, 9, 1, 1, 'b'], [x + 5, 6, 3, 4, 'g']], // v36: spring with clear sky above it, launching over a dark-matter pillar (no ceiling above the spring, no pointless platforms)
   cp: x => [[x + 2, 9, 1, 1, 'C']],
 };
 const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 14, wall: 10, bounce: 10, dashchain: 24, patrol: 14, guard: 14, starpair: 14, cometzone: 14, gauntlet: 16, shieldwalk: 14, sawrun: 16, blinkwall: 12, blinkpit: 15, blinkmaze: 18, lift: 12, well: 14, gauntlet2: 23, sawrun2: 22, hopstones: 13, lowceil: 11, bridge: 13, pillars: 12, dashtower: 13, skirmish: 14, duelguard: 16, sawrun3: 18, shieldwalk2: 17, shieldwalk3: 17, blinkdouble: 15, well2: 14, well3: 14, terrace: 17, lowroof: 18, breather: 10, laserhall: 18, currentrun: 18, counterflow: 18, laserblink: 16, skybridge: 21, lasergauntlet: 22, rooftop: 20, skylift: 16, cp: 6 };
@@ -125,6 +125,7 @@ const LEVELS = [
 
 LEVELS[5].need = { dash: ['الزعيم'] }; LEVELS[9].need = { dash: ['الزعيم'] }; LEVELS[15].need = { dash: ['الزعيم'] };
 const UNLOCK = [2, 4, 6, 10]; // level index where dash / shield / time / blink unlock
+let F = null, wcur = [], wroute = [], repW = null, repK = -1; const bncEv = [];
 let scr = 'menu', attempts = [], route = [], cur = [], frameN = 0, echo = null, maxLv = 0, prog = {};
 // ---------- State ----------
 let G, W, H, lvl = 0, start = { x: 1, y: 1 }, goal = { x: 1, y: 1 };
@@ -147,9 +148,10 @@ function delSlot(n) { let l = readSlots().filter(x => x != n); if (!l.length) l 
 const sprite = new Image(); sprite.src = 'void.png';
 
 function load(i) {
-  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; mh = null; mseed = null; mhCD = 0; goal = { x: -99, y: -99 };
+  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); buildFlow(L); wcur = []; wroute = []; repW = null; repK = -1; bncEv.length = 0; lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; mh = null; mseed = null; mhCD = 0; goal = { x: -99, y: -99 };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = G[y][x];
+    if (ch == '>' || ch == '<' || ch == 'U') G[y][x] = '.';
     if (ch == 'S') { start = { x, y }; G[y][x] = '.'; }
     if (ch == 'G') { goal = { x, y }; G[y][x] = '.'; }
     if (ch == 'c') crumbs.push({ x, y, s: 0, t: 0 });
@@ -209,7 +211,7 @@ function die(force) {
   if (state != 'play') return;
   if (!force && (shieldT > 0 || inv > 0)) { if (shieldT > 0) { shieldT = 0; shieldCD = 6; inv = 1; burst(P.x + .4, P.y + .4, 24, '#7fe9ff', 9); shake = .15; chat('shield', .35, 2.4, 10); } return; }
   
-  state = 'dead'; deadT = .8; deaths++; lvlDeaths++; pd[lvl] = lvlDeaths; save(); attempts.push({ n: route.length, s: cur }); cur = []; if (attempts.length > 40) attempts.shift(); vib(35); for (const h of hints) if (Math.abs(P.x - h.x) < 9 && Math.abs(P.y - h.y) < 7) h.d = (h.d || 0) + 1; onDeath(); cracks.push({ x: P.x + .4, y: Math.min(P.y + .4, H - .6), a: Math.random() * 6.28 }); if (cracks.length > 150) cracks.shift();
+  state = 'dead'; deadT = .8; deaths++; lvlDeaths++; pd[lvl] = lvlDeaths; save(); attempts.push({ n: route.length, s: cur }); cur = []; wcur = []; if (attempts.length > 40) attempts.shift(); vib(35); for (const h of hints) if (Math.abs(P.x - h.x) < 9 && Math.abs(P.y - h.y) < 7) h.d = (h.d || 0) + 1; onDeath(); cracks.push({ x: P.x + .4, y: Math.min(P.y + .4, H - .6), a: Math.random() * 6.28 }); if (cracks.length > 150) cracks.shift();
   burst(P.x + .4, P.y + .4, 36, '#a66bff', 12); burst(P.x + .4, P.y + .4, 14, '#5ee7ff', 9); shake = .5; hitstop = .07;
 }
 function camTarget() {
@@ -244,7 +246,7 @@ function update(dt) {
   for (let i = parts.length - 1; i >= 0; i--) if (parts[i].l <= 0) parts.splice(i, 1);
   if (state == 'dead') { if ((deadT -= dt) <= 0) spawn(); return; }
   if (state == 'win') { if (boss && boss.dead) { try { bossFx(dt); } catch (er) { console.error(er); if (!boss.boom) { boss.boom = 1; boss.gone = 1; flash = 1; } } if (!boss.boom) winT = Math.max(winT, .8); } if (flash > 0) flash -= dt * 1.4; if ((winT -= dt) <= 0) endLevel(); return; }
-  runT += dt; const p = P; if ((frameN++ % 2) == 0) cur.push([p.x, p.y, p.face, pa.cur ? pa.cur[0] : 'idle', pa.cur ? pa.cur[1] : 0, pa.cur && pa.cur[2] || 0, (dashT > 0 ? 1 : 0) | (shieldT > 0 ? 2 : 0) | (timeT > 0 ? 4 : 0) | (mh ? 8 : 0)]);
+  runT += dt; const p = P; if ((frameN++ % 2) == 0) { cur.push([p.x, p.y, p.face, pa.cur ? pa.cur[0] : 'idle', pa.cur ? pa.cur[1] : 0, pa.cur && pa.cur[2] || 0, (dashT > 0 ? 1 : 0) | (shieldT > 0 ? 2 : 0) | (timeT > 0 ? 4 : 0) | (mh ? 8 : 0) | (performance.now() / 1000 - (pa.tp0 || -9) < .4 ? 16 : 0)]); wcur.push(snapW()); }
   const ax = inp.sax || kbAx(); if (ax) p.face = Math.sign(ax);
   if (inp.jp) { jb = BUFFER; inp.jp = false; } else jb -= dt;
 
@@ -257,7 +259,7 @@ function update(dt) {
   // horizontal
   let rate = p.on ? (ax ? ACC : DEC) : (ax ? AIR : AIR_DRAG);
   if (ax && Math.sign(ax) != Math.sign(p.vx) && p.vx) rate *= 1.8;
-  const ct = G[Math.floor(p.y + .4)] && G[Math.floor(p.y + .4)][Math.floor(p.x + .4)], curV = ct == '>' ? 5.5 : ct == '<' ? -5.5 : 0; // cosmic current pushes sideways
+  const ct = F[Math.floor(p.y + .4)] && F[Math.floor(p.y + .4)][Math.floor(p.x + .4)], curV = ct == '>' ? 5.5 : ct == '<' ? -5.5 : 0; // cosmic current pushes sideways
   if (lock <= 0) p.vx = approach(p.vx, ax * VMAX + curV, rate * dt);
 
   // jump / wall jump
@@ -271,7 +273,7 @@ function update(dt) {
   if (p.vy > 0) g *= FALL_MUL; else if (!inp.jump) g *= CUT_MUL; else if (p.vy > -2.5) g *= APEX_MUL;
   p.vy = Math.min(p.vy + g * dt, MAXFALL); if (has('glide') && inp.jump && p.vy > 4.5 && dashT <= 0) p.vy = 4.5;
   for (const w of wells) { const dx = w.x - p.x - .4, dy = w.y - p.y - .4, d = Math.hypot(dx, dy); if (d < 5) tip('well'); if (d < .42) die(); else if (d < 4.6) { const a = 44 * (1 - d / 4.6) * dt; p.vx += dx / d * a; p.vy += dy / d * a; } } // gravity wells pull toward their centre; the centre kills
-  { const ty = Math.floor(p.y + .4), lt = G[ty] && G[ty][Math.floor(p.x + .4)]; if (lt == 'U') p.vy = p.vy > -8 ? Math.max(p.vy - 140 * dt, -8) : p.vy; }
+  { const ty = Math.floor(p.y + .4), lt = F[ty] && F[ty][Math.floor(p.x + .4)]; if (lt == 'U') p.vy = p.vy > -8 ? Math.max(p.vy - 140 * dt, -8) : p.vy; }
   if (wd && !p.on && p.vy > 1 && Math.random() < .55) parts.push({ x: wd > 0 ? p.x + p.w : p.x, y: p.y + p.h * (.45 + Math.random() * .5), vx: -wd * (1 + Math.random() * 3.5), vy: -Math.random() * 2.5, l: .25 + Math.random() * .25, c: Math.random() < .5 ? '#ffd36b' : '#5ee7ff', s: .05 + Math.random() * .07 }); // friction sparks: from the touching point, on the wall side, thrown away from the wall
   if (wd && !p.on && p.vy > 0 && ax * wd > 0) p.vy = Math.min(p.vy, has('cling') ? 1.8 : WALL_SLIDE);
 
@@ -303,7 +305,7 @@ function update(dt) {
   // world interaction: bounce pads, crumbling floor, checkpoints, dust pulled by gravity
   if (p.on) {
     const bx = Math.floor(p.x + .4), by = Math.floor(p.y + p.h + .1), t = G[by] && G[by][bx];
-    if (t == 'b') { bnc[bx + ',' + by] = performance.now(); p.vy = -25.5; p.on = false; squash(.6, 1.4); burst(p.x + .4, p.y + .8, 10, '#5ee7ff', 5); tip('bounce'); sfx('bounce'); }
+    if (t == 'b') { bnc[bx + ',' + by] = performance.now(); bncEv.push([bx, by]); p.vy = -25.5; p.on = false; squash(.6, 1.4); burst(p.x + .4, p.y + .8, 10, '#5ee7ff', 5); tip('bounce'); sfx('bounce'); }
     if (t == 'c') { const k = crumbs.find(q => q.x == bx && q.y == by); if (k && !k.s) { k.s = 1; k.t = .4; tip('crumble'); } }
   }
   for (const k of crumbs) {
@@ -312,7 +314,7 @@ function update(dt) {
     else if (p.x < k.x + 1 && p.x + p.w > k.x && p.y < k.y + 1 && p.y + p.h > k.y) k.t = .3; else { G[k.y][k.x] = 'c'; k.s = 0; }
   }
   for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++)
-    if (G[ty] && G[ty][tx] == 'C' && !lit.has(tx + ',' + ty)) { lit.add(tx + ',' + ty); route.push(...cur); cur = []; start = { x: tx, y: ty }; burst(tx + .5, ty + .5, 16, '#7dffb0', 6); tip('cp'); sfx('cp'); }
+    if (G[ty] && G[ty][tx] == 'C' && !lit.has(tx + ',' + ty)) { lit.add(tx + ',' + ty); route.push(...cur); cur = []; wroute = wroute.concat(wcur); wcur = []; start = { x: tx, y: ty }; burst(tx + .5, ty + .5, 16, '#7dffb0', 6); tip('cp'); sfx('cp'); }
   for (let ty = Math.floor(p.y) - 1; ty <= Math.floor(p.y) + 1; ty++) for (let tx = Math.floor(p.x) - 2; tx <= Math.floor(p.x) + 3; tx++) if (G[ty] && G[ty][tx] == '^') tip('spike');
   for (const d of dust) {
     const dx = p.x + .4 - d.x, dy = p.y + .4 - d.y, r2 = dx * dx + dy * dy + .5;
@@ -348,6 +350,7 @@ function update(dt) {
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (scr != 'game' && scr != 'replay') return renderScreen();
+  if (scr == 'replay') replayApply();
   if (!bgG) { bgG = ctx.createLinearGradient(0, 0, 0, CH); bgG.addColorStop(0, '#0b0620'); bgG.addColorStop(1, '#1d0c3f'); } ctx.fillStyle = bgG; ctx.fillRect(0, 0, CW, CH);
   for (const s of stars) { const x = ((s.x * CW - cam.x * T * s.z * .3) % CW + CW) % CW, y = ((s.y * CH - cam.y * T * s.z * .3) % CH + CH) % CH; ctx.fillStyle = s.c || (s.c = `rgba(200,180,255,${.25 + s.z * .5})`); ctx.fillRect(x, y, 1 + s.z * 1.5, 1 + s.z * 1.5); }
   const sx = shake > 0 ? (Math.random() - .5) * shake * .5 : 0, sy = shake > 0 ? (Math.random() - .5) * shake * .5 : 0;
@@ -356,6 +359,7 @@ function render() {
   const X0 = Math.max(0, Math.floor(cam.x)), X1 = Math.min(W, Math.ceil(cam.x + vw) + 1), Y0 = Math.max(0, Math.floor(cam.y)), Y1 = Math.min(H, Math.ceil(cam.y + 12) + 1);
   if (tcache && X1 > X0 && Y1 > Y0) ctx.drawImage(tcache, X0 * tcPPT, Y0 * tcPPT, (X1 - X0) * tcPPT, (Y1 - Y0) * tcPPT, X0, Y0, X1 - X0, Y1 - Y0); // walls + spikes are pre-rendered once per level
   for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+    { const fc = F && F[y] && F[y][x]; if (fc) flowDraw(fc, x, y); }
     const c = G[y][x]; if (c == '.' || c == '#' || c == '^') continue;
     if (c == '>' || c == '<') { const d = c == '>' ? 1 : -1; ctx.fillStyle = 'rgba(94,231,255,.09)'; ctx.fillRect(x, y, 1, 1); ctx.strokeStyle = 'rgba(190,245,255,.65)'; ctx.lineWidth = .07; const o = ((time * 1.4 * d + x * .37 + y * .21) % 1 + 1) % 1; ctx.beginPath(); ctx.moveTo(x + .3 + o * .4 - d * .1, y + .3); ctx.lineTo(x + .3 + o * .4 + d * .12, y + .5); ctx.lineTo(x + .3 + o * .4 - d * .1, y + .7); ctx.stroke(); }
     else if (c == 'U') { ctx.fillStyle = 'rgba(94,231,255,.1)'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = 'rgba(190,245,255,.6)'; const o = (time * 2 + y * .37 + x * .21) % 1; ctx.fillRect(x + .45, y + 1 - o, .1, .25);
@@ -412,9 +416,37 @@ function render() {
   drawToast();
 }
 
-function drawWall(c, x, y) {
-  c.fillStyle = '#1a0e3b'; c.fillRect(x, y, 1, 1); c.fillStyle = 'rgba(120,80,255,.08)'; c.fillRect(x + .12, y + .12, .76, .76); c.fillStyle = '#6a3fd6';
-  if (!S(x, y - 1)) c.fillRect(x, y, 1, .08); if (!S(x - 1, y)) c.fillRect(x, y, .05, 1); if (!S(x + 1, y)) c.fillRect(x + .95, y, .05, 1); if (!S(x, y + 1)) c.fillRect(x, y + .95, 1, .05);
+function drawWall(c, x, y) { // solid wall: clearly lighter than the background, hatched, bright rim on every exposed edge
+  c.fillStyle = '#2c1a66'; c.fillRect(x, y, 1, 1); c.fillStyle = 'rgba(160,120,255,.14)'; c.fillRect(x + .08, y + .08, .84, .84);
+  c.strokeStyle = 'rgba(190,150,255,.2)'; c.lineWidth = .05; c.beginPath(); c.moveTo(x, y + 1); c.lineTo(x + 1, y); c.moveTo(x, y + .5); c.lineTo(x + .5, y); c.moveTo(x + .5, y + 1); c.lineTo(x + 1, y + .5); c.stroke();
+  c.fillStyle = '#a07bff'; if (!S(x, y - 1)) c.fillRect(x, y, 1, .1); if (!S(x - 1, y)) c.fillRect(x, y, .08, 1); if (!S(x + 1, y)) c.fillRect(x + .92, y, .08, 1); if (!S(x, y + 1)) c.fillRect(x, y + .92, 1, .08);
+}
+function buildFlow(L) { // wind / currents live on their own layer, so stars, saws, crumbling tiles etc. standing inside them never punch holes in the flow
+  F = []; for (let y = 0; y < H; y++) F.push(new Array(W).fill(''));
+  for (const [x, y, a, b, c] of L.r) if (c == '>' || c == '<' || c == 'U') for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) if (F[j] && i < W) F[j][i] = c;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] == '#' || G[y][x] == 'g') F[y][x] = '';
+}
+function flowDraw(c, x, y) {
+  if (c == 'U') { ctx.fillStyle = 'rgba(94,231,255,.1)'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = 'rgba(190,245,255,.6)'; const o = (time * 2 + y * .37 + x * .21) % 1; ctx.fillRect(x + .45, y + 1 - o, .1, .25); return; }
+  const d = c == '>' ? 1 : -1; ctx.fillStyle = 'rgba(94,231,255,.09)'; ctx.fillRect(x, y, 1, 1); ctx.strokeStyle = 'rgba(190,245,255,.65)'; ctx.lineWidth = .07; const o = ((time * 1.4 * d + x * .37 + y * .21) % 1 + 1) % 1; ctx.beginPath(); ctx.moveTo(x + .3 + o * .4 - d * .1, y + .3); ctx.lineTo(x + .3 + o * .4 + d * .12, y + .5); ctx.lineTo(x + .3 + o * .4 - d * .1, y + .7); ctx.stroke();
+}
+// ---- replay: world snapshots recorded at the same 30 Hz as Void's own path, so the replay shows exactly what happened (obstacles, lasers, orbs, boss, crumbling tiles, springs) ----
+function snapW() {
+  const px = P.x, py = P.y, E = []; for (let i = 0; i < en.length; i++) { const e = en[i]; if (Math.abs(e.x - px) < 15 && Math.abs(e.y - py) < 15) E.push([i, e.x, e.y, e.dead ? 1 : 0, e.on ? 1 : 0, e.warn ? 1 : 0, e.st || 0, e.vx || 0, e.vy || 0]); }
+  const C = []; for (const k of crumbs) if (k.s) C.push([k.x, k.y, k.s]);
+  return { E: E.length ? E : 0, C: C.length ? C : 0, O: orbs.length ? orbs.map(o => [o.x, o.y, o.rf ? 1 : 0]) : 0, H: hz.length ? hz.map(h => [h.x, h.w, h.t]) : 0, K: bncEv.length ? bncEv.splice(0) : 0,
+    B: boss ? [boss.x, boss.y, boss.tr || 0, boss.sc == null ? 1 : boss.sc, boss.inv || 0, boss.warn ? 1 : 0, boss.dead ? 1 : 0, boss.hp] : 0, M: mh ? { x: mh.x, y: mh.y, t: mh.t, a: mh.a, bit: mh.bit } : 0, S: mseed ? Object.assign({}, mseed) : 0 };
+}
+function replayApply() {
+  if (!repW || !repW.length || !rp) return; const i = Math.max(0, Math.min(repW.length - 1, Math.floor(rp.t * 30))), s = repW[i]; if (!s) return;
+  for (const e of en) { e.x = e.hx; e.y = e.hy; e.dead = false; e.on = false; e.warn = false; e.st = 0; if (e.t == 'q') e.y = e.hy - 5; }
+  if (s.E) for (const r of s.E) { const e = en[r[0]]; if (e) { e.x = r[1]; e.y = r[2]; e.dead = !!r[3]; e.on = !!r[4]; e.warn = !!r[5]; e.st = r[6]; e.vx = r[7]; e.vy = r[8]; } }
+  for (const k of crumbs) { k.s = 0; G[k.y][k.x] = 'c'; } if (s.C) for (const r of s.C) { const k = crumbs.find(q => q.x == r[0] && q.y == r[1]); if (k) { k.s = r[2]; if (r[2] == 2) G[k.y][k.x] = '.'; } }
+  orbs.length = 0; if (s.O) for (const r of s.O) orbs.push({ x: r[0], y: r[1], vx: 0, vy: 0, rf: !!r[2] });
+  hz.length = 0; if (s.H) for (const r of s.H) hz.push({ x: r[0], w: r[1], t: r[2] });
+  if (boss) { if (s.B) { const b = s.B; boss.gone = 0; boss.x = b[0]; boss.y = b[1]; boss.tr = b[2]; boss.sc = b[3]; boss.inv = b[4]; boss.warn = !!b[5]; boss.dead = !!b[6]; boss.hp = b[7]; } else boss.gone = 1; }
+  mh = s.M || null; mseed = s.S || null;
+  if (i != repK) { if (s.K) for (const r of s.K) bnc[r[0] + ',' + r[1]] = performance.now(); repK = i; }
 }
 function drawSpike(c, x, y) { c.beginPath(); c.moveTo(x + .1, y + 1); c.lineTo(x + .5, y + .42); c.lineTo(x + .9, y + 1); c.closePath(); c.fillStyle = '#ff4f93'; c.fill(); c.strokeStyle = '#ffd0e6'; c.lineWidth = .04; c.stroke(); }
 function buildCache() {

@@ -196,7 +196,7 @@ function endLevel() {
   const par = LEVELS[lvl].par, st = runT <= par ? 3 : runT <= par * 1.6 ? 2 : 1, old = prog[lvl] || { s: 0, t: 1e9 };
   prog[lvl] = { s: Math.max(old.s, st), t: Math.min(old.t, runT) }; maxLv = Math.max(maxLv, Math.min(lvl + 1, LEVELS.length - 1)); save();
   if (lvl == 0) unlock('l1'); if (st == 3) unlock('star3'); if (TOWERS.includes(lvl)) unlock('tower'); if (lvl == LEVELS.length - 1) unlock('end'); delete pd[lvl];
-  attempts.push({ n: route.length, s: cur }); res = { st, t: runT, d: lvlDeaths, tot: deaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
+  repW = wroute.concat(wcur); repK = -1; attempts.push({ n: route.length, s: cur }); res = { st, t: runT, d: lvlDeaths, tot: deaths, i: lvl, best: runT <= old.t, t0: 0 }; rp = { t: 0, l: 0 }; started = false;
   const L0 = lvl, next = () => { if (boss) boss.gone = 1; orbs.length = 0; hz.length = 0; if (attempts.length > 1) setScr('replay'); else toResult(); };
   const fin = () => { if (L0 == LEVELS.length - 1) { afterEnd = next; comic = { i: COMICS.length - 1, p: 0, t: performance.now(), end: true }; setScr('ending'); } else next(); };
   if (BOSS.includes(L0)) openReward(L0, fin); else fin(); // every boss gives a choice of 1 passive out of 2
@@ -224,6 +224,7 @@ function replayRender() { // every attempt replays in real time (30 Hz samples, 
     if (fx & 4) { ctx.strokeStyle = 'rgba(183,156,255,.8)'; ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(cx, cy, 1.05 + Math.sin(tt * 4) * .04, 0, 6.283); ctx.stroke(); }
     if (fx & 2) { const R = 1.0, gr = ctx.createRadialGradient(cx, cy, R * .3, cx, cy, R); gr.addColorStop(0, 'rgba(127,233,255,0)'); gr.addColorStop(.9, 'rgba(127,233,255,.4)'); gr.addColorStop(1, 'rgba(215,250,255,.8)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.283); ctx.fill(); }
     if (fx & 1) { const L = 2.2, tx = cx - face * L, gg = ctx.createLinearGradient(cx, 0, tx, 0); gg.addColorStop(0, 'rgba(235,252,255,.9)'); gg.addColorStop(.35, 'rgba(94,231,255,.55)'); gg.addColorStop(1, 'rgba(140,100,255,0)'); ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(cx, cy - .4); ctx.lineTo(tx, cy); ctx.lineTo(cx, cy + .4); ctx.closePath(); ctx.fill(); }
+    if (fx & 16) { ctx.strokeStyle = 'rgba(255,126,229,.85)'; ctx.lineWidth = .07; ctx.beginPath(); ctx.ellipse(cx, cy, .45, 1.1, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = 'rgba(94,231,255,.7)'; ctx.beginPath(); ctx.ellipse(cx, cy, .3, .8, 0, 0, 6.283); ctx.stroke(); }
     if (fx & 8) { const gr = ctx.createRadialGradient(cx + face * 1.5, cy, 0, cx + face * 1.5, cy, .8); gr.addColorStop(0, 'rgba(10,0,30,.9)'); gr.addColorStop(.6, 'rgba(197,140,255,.5)'); gr.addColorStop(1, 'rgba(197,140,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx + face * 1.5, cy, .8, 0, 6.283); ctx.fill(); }
     ctx.restore();
     ctx.save(); ctx.globalAlpha = al; ctx.translate(cx, g[1] + P.h); ctx.scale(face, 1); if (g[5]) ctx.scale(g[5] * face, 1); if (g[3] == 'wall') ctx.translate(WALL_SHIFT, 0);
@@ -361,11 +362,11 @@ function loadoutRender() {
 function openReward(b, cont) { RWD = { b, pick: RW[b] || null, cont: () => { RWD = null; cont(); } }; started = false; setScr('reward'); }
 function rewardRender() {
   const b = RWD.b, f = Math.max(12, CH * .036), age = (performance.now() - UI.scrT) / 1000; txt('🏆 مكافأة الزعيم', CW / 2, CH * .09, Math.max(20, CH * .065), PAL.gold); txt('اختار قدرة سلبية واحدة. تقدر تبدّلها بعدين لو أعدت الزعيم', CW / 2, CH * .17, f * .9, PAL.dim, 'center', false);
-  const cw = Math.min(CW * .36, 320), ch = CH * .5, gp = CW * .04, sx = CW / 2 - (cw * 2 + gp) / 2;
+  const cw = Math.min(CW * .38, 340), ch = CH * .55, gp = CW * .04, sx = CW / 2 - (cw * 2 + gp) / 2;
   BOSSREW[b].forEach((k, j) => {
-    const a = AB[k], x = sx + (1 - j) * (cw + gp), y = CH * .24, on = RWD.pick == k, e = Math.min(1, Math.max(0, (age - j * .12) / .3)), dn = hot(x, y, cw, ch, 'r' + k, () => { RWD.pick = k; PP[k] = 1; sparks(x + cw / 2, y + ch / 2, a.col, 18); sfx('cp'); vib(12); });
+    const a = AB[k], x = sx + (1 - j) * (cw + gp), y = CH * .23, on = RWD.pick == k, e = Math.min(1, Math.max(0, (age - j * .12) / .3)), dn = hot(x, y, cw, ch, 'r' + k, () => { RWD.pick = k; PP[k] = 1; sparks(x + cw / 2, y + ch / 2, a.col, 18); sfx('cp'); vib(12); });
     ctx.save(); ctx.translate(x + cw / 2, y + ch / 2 + (1 - e) * 30); ctx.scale(dn ? .97 : 1, dn ? .97 : 1); ctx.globalAlpha = e; rr(-cw / 2, -ch / 2, cw, ch, 18); ctx.fillStyle = on ? 'rgba(70,40,150,.95)' : 'rgba(26,14,62,.82)'; ctx.fill(); ctx.lineWidth = on ? 4 : 1.6; ctx.strokeStyle = on ? a.col : 'rgba(150,130,210,.45)'; ctx.stroke();
-    abIc(k, 0, -ch * .24, ch * .3) || txt(a.i, 0, -ch * .24, ch * .3, '#fff', 'center', false, 'ltr'); txt(a.n, 0, ch * .02, Math.max(18, ch * .1), on ? a.col : PAL.fg); wrap(a.d, cw * .85).forEach((l, q) => txt(l, 0, ch * .17 + q * f * 1.3, f * .85, '#cdbfff', 'center', false)); txt('سلبية • من غير زرار', 0, ch * .4, f * .75, PAL.cy, 'center', true);
+    abIc(k, 0, -ch * .24, ch * .3) || txt(a.i, 0, -ch * .24, ch * .3, '#fff', 'center', false, 'ltr'); txt(a.n, 0, ch * .02, Math.max(18, ch * .085), on ? a.col : PAL.fg); { let df = f * .85, ls; for (let it = 0; it < 8; it++) { ctx.font = `${df}px system-ui`; ctx.direction = 'rtl'; ls = wrap(a.d, cw * .84); if (ls.length * df * 1.4 <= ch * .27) break; df *= .9; } ls.forEach((l, q) => txt(l, 0, ch * .12 + df * .7 + q * df * 1.4, df, '#cdbfff', 'center', false)); } txt('سلبية • من غير زرار', 0, ch * .44, f * .75, PAL.cy, 'center', true);
     if (on) txt('✓', cw / 2 - 20, -ch / 2 + 22, 22, a.col, 'center', true, 'ltr'); ctx.restore();
   });
   const bw = Math.min(CW * .3, 270); ctx.font = 'bold 16px system-ui';
