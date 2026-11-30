@@ -36,7 +36,8 @@ function uiHit(x, y) { for (let i = UI.items.length - 1; i >= 0; i--) { const b 
 function uiDown(x, y) { UI.sx = x; UI.sy = y; UI.st = performance.now(); mp.x = x; mp.y = y; mp.t = UI.st / 1000; UI.down = UI.st < UI.lock ? null : uiHit(x, y); }
 function uiUp(x, y, cancel) {
   const now = performance.now(), dx = x - UI.sx, dy = y - UI.sy, dn = UI.down; UI.down = null; if (cancel) return;
-  if (Math.abs(dx) > Math.max(70, CW * .1) && Math.abs(dx) > Math.abs(dy) * 1.6 && now - UI.st < 900) { backAction(); return; } // horizontal swipe = back
+  const edge = Math.max(32, CW * .07), fromEdge = (UI.sx <= edge && dx > 0) || (UI.sx >= CW - edge && dx < 0); // swipe-back only when it STARTS at a screen edge and moves inward
+  if (fromEdge && Math.abs(dx) > Math.max(70, CW * .1) && Math.abs(dx) > Math.abs(dy) * 1.6 && now - UI.st < 900) { backAction(); return; }
   if (now < UI.lock) return;
   if (scr == 'replay') return toResult();
   if (scr == 'ending') return comicTap(x, y);
@@ -90,11 +91,11 @@ const MI = ['أنا هنا. اتفضل. اهتم.', 'بقالي ساعة مست�
 addEventListener('pointermove', e => { mp.x = e.clientX; mp.y = e.clientY; mp.t = performance.now() / 1000; });
 const menuGeo = () => ({ cx: CW * .27, cy: CH * .57, R: Math.min(CW * .19, CH * .27) });
 function menuTap(x, y) {
-  const { cx, cy, R } = menuGeo(); if (Math.hypot(x - cx, y - cy) > R * 1.15) return;
+  const { cx, cy, R } = menuGeo(); if (Math.hypot(x - cx, y - cy) > R * 1.15) return; if (performance.now() / 1000 - pokeT0 < 1.3) return;
   pokes++; sq = 1; pokeT0 = performance.now() / 1000; stats.pokes++; if (stats.pokes >= 10) unlock('poke'); const now = performance.now() / 1000;
   if (pokes % 5 == 0) { spin = 1; menuBub = { t: 'طعم الإصبع... مقبول.', u: now + 2.8 }; } else menuBub = { t: pick(MQ), u: now + 2.3 };
 }
-function startPlay() { setScr('map'); try { const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { }); } catch (e) { } }
+function startPlay() { setScr('map'); try { const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().then(() => { try { navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape']); } catch (e) { } }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => { }); } catch (e) { } }
 function menuRender() {
   const now = performance.now() / 1000, { cx, cy, R } = menuGeo(); let lx, ly;
   if (now - mp.t < 3) { lx = Math.max(-1, Math.min(1, (mp.x - cx) / (CW * .4))); ly = Math.max(-1, Math.min(1, (mp.y - cy) / (CH * .4))); } else { lx = Math.sin(now * .6); ly = Math.cos(now * .4) * .4; }
@@ -254,6 +255,7 @@ function slotsRender() {
 }
 
 // ---------- in-game HUD + ability buttons ----------
+function pauseHit(x, y) { const m = Math.max(10, CW * .016), hh = Math.max(32, T * 1.05), r = hh * .52, px = CW - m - r, py = m + r; return Math.hypot(x - px, y - py) <= r * 1.35; } // same geometry as the drawn pause button, with a generous touch margin
 function drawHUD() {
   const m = Math.max(10, CW * .016), hh = Math.max(32, T * 1.05), fs = Math.max(13, T * .42), r = hh * .52;
   ctx.direction = 'ltr'; pill(m, m, hh * 3.1, hh * 1.25); txt(`☠ ${lvlDeaths}`, m + hh * .3, m + hh * .42, fs * 1.05, PAL.fg, 'left', true, 'ltr'); txt('إجمالي ' + deaths, m + hh * .3, m + hh * .95, fs * .6, PAL.dim, 'left', false, 'rtl');
@@ -380,3 +382,6 @@ function drawBtns() {
   EQ.filter(k => AB[k].passive).forEach((id, q) => { const b = { x: CW - m - pr, y: m + pr * 2 + 12 + rc + q * (rc * 2 + 8) }, [fr, on] = pst[id]; ring(b, rc, fr, AB[id].col, on, AB[id].i, rc * 1, id); });
 }
 
+
+// leaving fullscreen with Esc while playing = pause (fallback when the browser doesn't deliver the Esc keydown)
+addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && scr == 'game' && started) openSettings('game'); });
