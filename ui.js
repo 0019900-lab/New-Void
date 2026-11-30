@@ -257,6 +257,8 @@ function slotsRender() {
 // ---------- in-game HUD + ability buttons ----------
 function pauseHit(x, y) { const m = Math.max(10, CW * .016), hh = Math.max(32, T * 1.05), r = hh * .52, px = CW - m - r, py = m + r; return Math.hypot(x - px, y - py) <= r * 1.35; } // same geometry as the drawn pause button, with a generous touch margin
 function drawHUD() {
+  { const fa = 1 - (performance.now() - rfT) / 200; if (fa > 0) { ctx.save(); ctx.fillStyle = `rgba(255,255,255,${fa * .4})`; ctx.fillRect(0, 0, CW, CH); ctx.restore(); } } // reflect flash
+
   const m = Math.max(10, CW * .016), hh = Math.max(32, T * 1.05), fs = Math.max(13, T * .42), r = hh * .52;
   ctx.direction = 'ltr'; pill(m, m, hh * 3.1, hh * 1.25); txt(`☠ ${lvlDeaths}`, m + hh * .3, m + hh * .42, fs * 1.05, PAL.fg, 'left', true, 'ltr'); txt('إجمالي ' + deaths, m + hh * .3, m + hh * .95, fs * .6, PAL.dim, 'left', false, 'rtl');
   const px = CW - m - r, py = m + r; ctx.beginPath(); ctx.arc(px, py, r, 0, 6.283); ctx.fillStyle = 'rgba(16,8,40,.62)'; ctx.fill(); ctx.strokeStyle = 'rgba(176,124,255,.5)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = PAL.fg; ctx.fillRect(px - r * .32, py - r * .38, r * .2, r * .76); ctx.fillRect(px + r * .12, py - r * .38, r * .2, r * .76);

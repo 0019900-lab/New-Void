@@ -1,5 +1,5 @@
 // Bump VERSION on every release so players get the update (it also refreshes the pre-cached art + voice).
-const VERSION = 'void-v35';
+const VERSION = 'void-v37';
 const CORE = ['./', 'index.html', 'game.js', 'extras.js', 'ui.js', 'assets.js', 'anim.js', 'voicelines.js', 'manifest.json', 'void.png', 'icon-192.png', 'icon-512.png'];
 const isMedia = u => /\/(anim|voice|assets)\//.test(u.pathname);
 // Best-effort: a missing/failed media file never breaks the install. Lists come from media.json + assets/manifest.json (tools/make_manifest.py).
@@ -30,5 +30,5 @@ self.addEventListener('fetch', e => {
     })());
     return;
   }
-  e.respondWith(fetch(req).then(r => { if (r.status === 200) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)).catch(() => { }); } return r; }).catch(() => caches.match(req)));
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { if (r.status === 200) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)).catch(() => { }); } return r; }).catch(() => caches.match(req)));
 });

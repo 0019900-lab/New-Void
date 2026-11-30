@@ -172,7 +172,7 @@ const inp = { sax: 0, jump: false, jp: false, dp: false, sp: false, tp: false, b
 const press = () => { inp.jump = true; inp.jp = true; };
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); cv.setPointerCapture(e.pointerId);
-  if (scr != 'game') return uiDown(e.clientX, e.clientY); if (newAb) { if (performance.now() - newAb.t0 > 600) { seenAb(newAb.k, 1); newAb = null; } return; } if (comicOn()) return comicTap(e.clientX, e.clientY); if (e.clientX > CW - 64 && e.clientY < 64) { openSettings('game'); return; }
+  if (scr != 'game') return uiDown(e.clientX, e.clientY); if (newAb) { if (performance.now() - newAb.t0 > 600) { seenAb(newAb.k, 1); newAb = null; } return; } if (comicOn()) return comicTap(e.clientX, e.clientY); if (pauseHit(e.clientX, e.clientY)) { openSettings('game'); return; }
   if (e.clientX < CW / 2 && !stick) stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
   else { const k = btnHit(e.clientX, e.clientY); if (k >= 0) { inp[AB[actList()[k]].key] = true; btnFlash[k] = 1; vib(12); } else { jumpIds.add(e.pointerId); press(); } }
 });
@@ -192,6 +192,7 @@ const up = e => {
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 addEventListener('keydown', e => {
   if (e.repeat) return; keys[e.code] = 1; if (scr != 'game') return;
+  if (e.code == 'KeyP' || e.code == 'Escape') { e.preventDefault(); if (!newAb && !comicOn()) openSettings('game'); return; }
   if (['Space', 'ArrowUp', 'KeyW', 'KeyZ', 'KeyX'].includes(e.code)) press();
   if (e.code == 'KeyR') die(true); if (e.code == 'ShiftLeft' || e.code == 'KeyK') inp.dp = true; if (e.code == 'KeyL' || e.code == 'KeyE') inp.sp = true; if (e.code == 'KeyT' || e.code == 'KeyQ') inp.tp = true; if (e.code == 'KeyB' || e.code == 'KeyV') inp.bp = true; if (e.code == 'KeyN' || e.code == 'KeyG') inp.hp = true;
 });
@@ -328,7 +329,8 @@ function update(dt) {
     else if (e.st == 2 && (done() || e.t > 18)) { e.st = 3; e.lt = e.t; }
     if (e.lt != null && e.t > e.lt + 1.1) echo = null;
   }
-  if (idle > 20 && !echo && !talkBusy() && !vq) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0, st: 0, lt: null, sp: 0 }; unlock('echo'); lastEcho = performance.now(); idle = 0; } }
+  if (idle > 20 && !echo && !talkBusy() && !vq && Math.random() < .5) { say(pick(IDLE_SELF), 3.4); IDB.sq = performance.now() / 1000; IDB.ns = IDB.sq + 14; idle = 8; } // half the time Void himself comments (on himself or on you)
+  else if (idle > 20 && !echo && !talkBusy() && !vq) { let sd = p.face > 0 ? -1 : 1, rx = p.x + .4 + sd * 1.7; if (S(rx, p.y + .4)) { sd = -sd; rx = p.x + .4 + sd * 1.7; } if (!S(rx, p.y + .4)) { echo = { rx, fy: p.y + p.h, sd, t: 0, st: 0, lt: null, sp: 0 }; unlock('echo'); lastEcho = performance.now(); idle = 0; } }
   // hazards + goal
   for (let ty = Math.floor(p.y); ty <= Math.floor(p.y + p.h); ty++) for (let tx = Math.floor(p.x); tx <= Math.floor(p.x + p.w); tx++) {
     if (ty < 0 || tx < 0 || ty >= H || tx >= W) continue;
@@ -385,7 +387,7 @@ function render() {
     let tsx = 1, tsy = 1; const ta = performance.now() / 1000 - (pa.tp0 || -9); if (ta < .34 && state == 'play') { if (ta < .05) ctx.globalAlpha = 0; else { const u = Math.min(1, (ta - .05) / .26), k = Math.pow(1 - u, 2.2), wob = Math.sin(u * 14) * .08 * (1 - u); tsx = 1 + 1.1 * k + wob; tsy = 1 - .55 * k - wob; ctx.globalAlpha = Math.min(1, (ta - .05) / .05); } }
     ctx.scale((1 + (p.sx - 1) * sq) * p.face * big * rs * tsx, (1 + (p.sy - 1) * sq) * big * rs * tsy); if (fl) ctx.scale(fl * p.face, 1); if (an == 'wall') ctx.translate(WALL_SHIFT, 0);
     if (an == 'run') ctx.translate(0, -Math.abs(Math.sin((pa.rp || 0) * Math.PI / 8)) * .07);
-    if (drawDashBody(ctx, an)) { } else if (lk && drawLook(ctx, lk)) { } else if (aDraw(ctx, an, af, -VS * .4926, -VCY - VS * .5229, VS, VS)) { } else if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
+    if (drawDashBody(ctx, an)) { } else if ((an == 'idle' || an == 'idle_alt') && aOK('body') && aOK('eyes') && aOK('ring') && drawIdleVoid(ctx, -VS * .4926, -VCY - VS * .5229, VS, IDB, lk ? Math.abs(lk.x) / (Math.hypot(lk.x, lk.y) || 1) : 0, lk ? lk.y / (Math.hypot(lk.x, lk.y) || 1) : 0, !!lk)) { } else if (aDraw(ctx, an, af, -VS * .4926, -VCY - VS * .5229, VS, VS)) { } else if (sprite.complete && sprite.naturalWidth) ctx.drawImage(sprite, -.75, -1.5 + .12, 1.5, 1.5 * sprite.naturalHeight / sprite.naturalWidth);
     else { ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, -.4, .4, 0, 6.283); ctx.fill(); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(-.2, -.5, .12, .16); ctx.fillRect(.08, -.5, .12, .16); }
     ctx.globalAlpha = 1; ctx.restore();
     if (state != 'dead') drawTimeFx(cx, cyy, time);
@@ -467,6 +469,7 @@ function bossFx(dt) { // boss death: cracking + chain bursts, then a big explosi
   shake = Math.max(shake, .25 + b.dy * .15);
   if (b.dy > 2.2) { b.boom = 1; b.gone = 1; burst(cx, cy, 140, '#ffd36b', 18); burst(cx, cy, 70, '#ff4f6d', 14); burst(cx, cy, 40, '#fff', 20); shake = 1.4; flash = 1; winT = Math.max(winT, 1.8); sfx('boom'); try { vib([60, 30, 140]); say(pick(Q.bossboom), 2.6, 0, 1); } catch (er) { } }
 }
+const IDLE_SELF = ['أنا واقف بشكل شيك. الشيك مش بيتحرك.', 'بقالك فترة واقف... بتحسب الحركة الجاية ولا الواي فاي فصل؟', 'أنا ثقب أسود، وبصراحة أحلى واحد في المنطقة دي.', 'لو بتفكر، فكّر بصوت عالي. أنا بسمع.', 'إيدك نامت؟ حرّكها. أنا مش هعيّط.', 'أنا بعمل رياضة تأمل. إنت بتعمل إيه؟', 'شوف جمالي ده. ماتحرّكش، أنا بتصوّر.', 'حاسس إن أنا بقيت ديكور في المرحلة دي.', 'إنت لعبت كويس لحد دلوقتي. ماتبوّظهاش بالوقوفة دي.', 'أنا مش زهقان. أنا بس بتفرج على زهقك.', 'كل ما تقف أكتر، أنا بحلو أكتر. خليك.', 'ممكن نعمل اتفاق؟ إنت تتحرك وأنا أبطّل أتريق.'];
 function hurtBoss() {
   const b = boss, cx = b.x + .4, cy = b.y + .4; b.hp--; b.inv = .9; burst(cx, cy, 30, '#ffd36b', 12); shake = .4; hitstop = .1;
   if (b.hp == 3 && !b.ck) { b.ck = 1; sfx('cp'); burst(cx, cy, 24, '#7dffb0', 8); say('نقطة حفظ: وصلت لنص صحة الزعيم. لو متّ هترجع من هنا.', 3.4, 1); }
@@ -476,7 +479,7 @@ function passives() { // auto passives with their own cooldowns: pulse (repel/ki
   const p = P, px = p.x + .4, py = p.y + .4, near = (x, y, r) => Math.hypot(x - px, y - py) < r;
   if (has('pulse') && pCD <= 0) {
     let hit = orbs.some(o => !o.rf && o.o && near(o.x, o.y, 2.2)) || en.some(e => !e.dead && e.t != 'q' && e.t != 'w' && near(e.x + .4, e.y + .4, 1.8));
-    if (hit) { pCD = 9; for (const o of orbs) if (!o.rf && o.o && near(o.x, o.y, 3.2)) { o.rf = true; const dx = o.o.x + .4 - o.x, dy = o.o.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 14; o.vy = dy / d * 14; } for (const e of en) if (!e.dead && e.t != 'q' && e.t != 'w' && near(e.x + .4, e.y + .4, 2.6)) killEn(e); burst(px, py, 30, '#ff9ad5', 11); shake = .2; sfx('boom'); chat('reflect', .4, 2.4, 10); }
+    if (hit) { pCD = 9; for (const o of orbs) if (!o.rf && o.o && near(o.x, o.y, 3.2)) { reflectOrb(o); } for (const e of en) if (!e.dead && e.t != 'q' && e.t != 'w' && near(e.x + .4, e.y + .4, 2.6)) killEn(e); burst(px, py, 30, '#ff9ad5', 11); shake = .2; sfx('boom'); chat('reflect', .4, 2.4, 10); }
   }
   if (has('instinct') && iCD <= 0 && slowT <= 0 && timeT <= 0) {
     if (orbs.some(o => !o.rf && near(o.x, o.y, 1.7)) || en.some(e => !e.dead && near(e.x + .4, e.y + .4, e.t == 'q' || e.t == 'w' ? 2.4 : 1.5)) || (boss && near(boss.x + .4, boss.y + .4, 2.2))) { slowT = .6; iCD = 10; burst(px, py, 14, '#b7a6ff', 6); sfx('time'); }
@@ -533,14 +536,26 @@ function updEnemies(dt) {
   }
   for (let i = orbs.length - 1; i >= 0; i--) {
     const o = orbs[i]; o.x += o.vx * dt; o.y += o.vy * dt; let rm = S(o.x, o.y) || Math.abs(o.x - px) > 30;
-    if (o.rf && o.o && !o.o.dead) { const dx = o.o.x + .4 - o.x, dy = o.o.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 14 * (o.rt ? Math.min(1, .2 + (performance.now() - o.rt) / 375) : 1); o.vy = dy / d * 14 * (o.rt ? Math.min(1, .2 + (performance.now() - o.rt) / 375) : 1); }
+    if (o.rf) { const T = o.o && !o.o.dead ? o.o : (boss && !boss.dead ? boss : null); if (T) { const dx = T.x + .4 - o.x, dy = T.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 16; o.vy = dy / d * 16; } else { const d = Math.hypot(o.vx, o.vy) || 1; o.vx = o.vx / d * 16; o.vy = o.vy / d * 16; } }
     if (boss && o.rf && boss.inv <= 0 && Math.hypot(o.x - boss.x - .4, o.y - boss.y - .4) < 1.3) { hurtBoss(); rm = true; }
-    if (!rm && !o.rf && state == 'play' && Math.hypot(o.x - px, o.y - py) < .6) {
-      if (dashT > 0) { o.rf = true; const dx = o.o.x + .4 - o.x, dy = o.o.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 14 * .2; o.vy = dy / d * 14 * .2; o.rt = performance.now(); hitstop = Math.max(hitstop, .05); shake = Math.max(shake, .14); vib(28); burst(o.x, o.y, 16, '#ffffff', 7); burst(o.x, o.y, 10, '#5ee7ff', 6); canDash = true; dashCD = 0; tip('reflect'); unlock('refl'); sfx('kill'); } // impact feel: micro freeze + vibration, the orb crawls for an instant then rockets back else { die(); rm = true; }
+    if (!rm && !o.rf && state == 'play') { // swept test (the orb can never tunnel through Void between frames), centred on the visible body
+      const bx = px, by = py - .12, sx = o.x - o.vx * dt, sy = o.y - o.vy * dt, vx = o.x - sx, vy = o.y - sy, L2 = vx * vx + vy * vy || 1e-6, tt = Math.max(0, Math.min(1, ((bx - sx) * vx + (by - sy) * vy) / L2)), dd = Math.hypot(sx + vx * tt - bx, sy + vy * tt - by);
+      if (dd < (dashT > 0 ? 1.15 : .7)) {
+        if (dashT > 0) reflectOrb(o); else { die(); rm = true; }
+      }
     }
     if (!rm && o.rf) for (const e of en) if (!e.dead && e.t != 'q' && e.t != 'w' && Math.hypot(o.x - e.x - .4, o.y - e.y - .4) < .7) { killEn(e); rm = true; break; }
-    if (rm) orbs.splice(i, 1);
+    if (o.rf && !lowfx) { (o.tr = o.tr || []).push(o.x, o.y); if (o.tr.length > 20) o.tr.splice(0, 2); }
+    if (rm) { if (o.rf) { burst(o.x, o.y, 14, '#5ee7ff', 7); ringFx(o.x, o.y, '#5ee7ff', .3, 1.2, .35); } orbs.splice(i, 1); }
   }
+}
+const rings = []; let rfT = -9;
+function ringFx(x, y, col, r0, r1, dur) { rings.push({ x, y, col, r0, r1, dur, t0: performance.now() / 1000 }); }
+function reflectOrb(o) { // the big 'I smacked it back' moment: freeze, flash, shockwave ring, sparks, screen punch, orb rockets back with a comet tail
+  o.rf = true; const T = o.o && !o.o.dead ? o.o : boss && !boss.dead ? boss : null, dx = T ? T.x + .4 - o.x : -o.vx, dy = T ? T.y + .4 - o.y : -o.vy, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 16; o.vy = dy / d * 16; o.rt = performance.now(); o.tr = [];
+  hitstop = Math.max(hitstop, .13); shake = Math.max(shake, .38); vib([30, 20, 40]); rfT = performance.now();
+  burst(o.x, o.y, 34, '#ffffff', 12); burst(o.x, o.y, 24, '#5ee7ff', 10); burst(o.x, o.y, 16, '#ffd36b', 8); ringFx(o.x, o.y, '#ffffff', .2, 2.4, .32); ringFx(o.x, o.y, '#5ee7ff', .1, 3.4, .5); ringFx(o.x, o.y, '#ff9ad5', .1, 1.6, .24);
+  canDash = true; dashCD = 0; tip('reflect'); unlock('refl'); sfx('kill'); sfx('boom'); chat('reflect', .4, 2.4, 10);
 }
 function drawEnemies() {
   drawMH();
@@ -574,7 +589,13 @@ function drawEnemies() {
     }
     ctx.restore();
   }
-  for (const o of orbs) { ctx.fillStyle = o.rf ? 'rgba(94,231,255,.3)' : 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.arc(o.x, o.y, .38, 0, 6.283); ctx.fill(); ctx.fillStyle = o.rf ? '#5ee7ff' : '#ff5a5a'; ctx.beginPath(); ctx.arc(o.x, o.y, .22, 0, 6.283); ctx.fill(); }
+  for (const o of orbs) {
+    if (o.rf && o.tr) for (let k = 0; k < o.tr.length; k += 2) { const u = k / o.tr.length; ctx.globalAlpha = u * .55; ctx.fillStyle = '#5ee7ff'; ctx.beginPath(); ctx.arc(o.tr[k], o.tr[k + 1], .05 + u * .22, 0, 6.283); ctx.fill(); } ctx.globalAlpha = 1;
+    const pu = 1 + Math.sin(performance.now() / 70 + o.x) * .1, c1 = o.rf ? '94,231,255' : '255,90,90';
+    ctx.fillStyle = `rgba(${c1},.18)`; ctx.beginPath(); ctx.arc(o.x, o.y, (o.rf ? .62 : .5) * pu, 0, 6.283); ctx.fill(); ctx.fillStyle = `rgba(${c1},.38)`; ctx.beginPath(); ctx.arc(o.x, o.y, .36 * pu, 0, 6.283); ctx.fill();
+    ctx.fillStyle = o.rf ? '#5ee7ff' : '#ff5a5a'; ctx.beginPath(); ctx.arc(o.x, o.y, .22, 0, 6.283); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.x, o.y, .1, 0, 6.283); ctx.fill();
+  }
+  { const nw = performance.now() / 1000; for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i], a = (nw - r.t0) / r.dur; if (a >= 1) { rings.splice(i, 1); continue; } const rad = r.r0 + (r.r1 - r.r0) * (1 - Math.pow(1 - a, 3)); ctx.save(); ctx.globalAlpha = 1 - a; ctx.strokeStyle = r.col; ctx.lineWidth = .16 * (1 - a) + .02; ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, 6.283); ctx.stroke(); ctx.lineWidth = .05; ctx.beginPath(); for (let k = 0; k < 12; k++) { const an = k * .5236 + r.t0; ctx.moveTo(r.x + Math.cos(an) * rad * .7, r.y + Math.sin(an) * rad * .7); ctx.lineTo(r.x + Math.cos(an) * (rad + .5 * (1 - a)), r.y + Math.sin(an) * (rad + .5 * (1 - a))); } ctx.stroke(); ctx.restore(); } }
   for (const h of hz) { if (h.t > .8) { ctx.fillStyle = 'rgba(255,70,100,.3)'; ctx.fillRect(h.x, 9.6, h.w, .4); } else { ctx.fillStyle = '#ff4f93'; for (let i = 0; i < h.w; i++) { ctx.beginPath(); ctx.moveTo(h.x + i + .1, 10); ctx.lineTo(h.x + i + .5, 9.45); ctx.lineTo(h.x + i + .9, 10); ctx.fill(); } } }
 }
 
@@ -584,7 +605,7 @@ function frame(t) {
   if (last) { const d = t - last; if (d < 250) { fa += d; if (++fc >= 90) { const av = fa / fc; fa = fc = 0; if (opts.perf == 0 && av > 24) { if (dprCap > 1) { dprCap = Math.max(1, dprCap - .25); resize(); } else lowfx = true; } } } } // auto quality: lower resolution, then effects, if FPS drops
   acc += Math.min((t - last) / 1000, .1); last = t; while (acc >= 1 / 60) { if (started) { try { update(1 / 60); } catch (er) { console.error(er); if (state == 'win' && !(boss && boss.dead && ++errN < 90)) winT = 0; } } acc -= 1 / 60; } try { voicePump(); } catch (er) { } try { render(); } catch (er) { console.error(er); } requestAnimationFrame(frame); }
 auditLevels(); load(0); ready = true; scr = 'menu'; started = false; requestAnimationFrame(frame);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => { }); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && scr != 'game') location.reload(); }); }
 
 function drawParts() { // particles are energy streaks + sparkles (Void is a black hole - no square pixels)
   if (!parts.length) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';

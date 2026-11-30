@@ -43,7 +43,7 @@ function paPick(p) {
   if (now - pa.land < .3) return ['jump', 11 + Math.min(4, Math.floor((now - pa.land) / .3 * 5))];
   if (Math.abs(p.vx) > .8) { const dt = Math.min(.05, now - (pa.rl || now)); pa.rl = now; pa.rp = (pa.rp || 0) + dt * (10 + Math.abs(p.vx) / VMAX * 12); return ['run', Math.floor(pa.rp) % 16]; } pa.rl = 0;
   pa.ion = true; if (!pa.iw) pa.is = now; const e = now - pa.is, ph = e % 26; // plain idle; the alt (look-around) variant plays once every ~26s of standing, never back-to-back
-  if (e > 14 && ph >= 23.5) return ['idle_alt', Math.min(15, Math.floor((ph - 23.5) * 8))]; return ['idle', Math.floor(e * 8) % 16];
+  const cy = (e + 8) % 10; return ['idle', cy < 2 ? Math.floor(cy * 8) : 0]; // calm hold; the 2s look-around/blink sequence only every 10s
 }
 const tfx = [];
 function teleFx(x0, x1, y, fy, g) { tfx.push({ x0, x1, y, fy, g, t0: performance.now() / 1000 }); }
@@ -68,10 +68,8 @@ function drawFx() { // one-shot effects (dash streak, wormhole rift) in world sp
 function menuVoid(R, lx, ly, now, fingerNear) { // returns true if drawn
   const w = R * 2.9, x = -w / 2; if (ANIM_ERR.length) { ctx.fillStyle = '#ff6b6b'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('⚠ ملفات anim/ ناقصة: ' + ANIM_ERR.join(','), 0, R * 1.3); }
   if (now - pokeT0 < 1.3) return aDraw(ctx, 'poke', (now - pokeT0) / 1.3 * 16, x, x, w, w);
-  if (fingerNear && aOK('body') && aOK('eyes') && aOK('ring')) { // eyes follow the finger
-    aDraw(ctx, 'body', 0, x, x, w, w); ctx.save(); ctx.translate(lx * R * .13, ly * R * .09); aDraw(ctx, 'eyes', 0, x, x, w, w); ctx.restore(); return aDraw(ctx, 'ring', 0, x, x, w, w);
-  }
-  const ph = now % 26; return ph >= 23.5 ? aDraw(ctx, 'idle_alt', Math.min(15, Math.floor((ph - 23.5) * 8)), x, x, w, w) : aDraw(ctx, 'idle', Math.floor(now * 8) % 16, x, x, w, w);
+  if (aOK('body') && aOK('eyes') && aOK('ring')) return drawIdleVoid(ctx, x, x, w, IDM, lx, ly, !!fingerNear);
+  return aDraw(ctx, 'idle', 0, x, x, w, w);
 }
 
 function drawDashBeam() { drawDashSheet(); }
@@ -157,4 +155,26 @@ function drawTimeFx(cx, cy, t) { // slow-time: clock ring + hands, ripples and d
     if (age < .5) { const k = age / .5; ctx.globalAlpha = (1 - k) * .9; ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = .1 * (1 - k) + .02; ctx.beginPath(); ctx.arc(0, 0, .6 + k * 3, 0, 6.283); ctx.stroke(); }
   }
   ctx.restore();
+}
+
+// ---------- procedural idle Void: built from the body / eyes / ring pieces (breathing, bobbing ring, blinking, glancing around, happy squints) ----------
+const IDB = {}, IDM = {};
+function drawIdleVoid(c, x, y, w, st, tx, ty, hasT) {
+  const now = performance.now() / 1000;
+  if (!st.i) { st.i = 1; st.nb = now + 1.2; st.bl = -1; st.ng = now + 1.4; st.tgx = 0; st.tgy = 0; st.gx = 0; st.gy = 0; st.ns = now + 9; st.sq = -1; st.last = now; st.dbl = false; }
+  const dt = Math.min(.05, Math.max(0, now - st.last)); st.last = now;
+  if (hasT) { st.tgx = Math.max(-1, Math.min(1, tx)); st.tgy = Math.max(-1, Math.min(1, ty)); st.ng = now + .9; }
+  else if (now > st.ng) { const r = Math.random(); st.tgx = r < .22 ? 0 : (Math.random() < .5 ? -1 : 1) * (.55 + Math.random() * .45); st.tgy = r < .22 ? 0 : (Math.random() - .6) * .9; st.ng = now + 1 + Math.random() * 2.8; if (Math.random() < .3) st.nb = Math.min(st.nb, now + .12 + Math.random() * .25); }
+  const k = 1 - Math.pow(.0002, dt); st.gx += (st.tgx - st.gx) * k; st.gy += (st.tgy - st.gy) * k;
+  if (st.bl < 0 && now > st.nb) { st.bl = now; st.nb = now + 2 + Math.random() * 3.4; st.dbl = Math.random() < .22; }
+  let bl = 0; if (st.bl >= 0) { const u = (now - st.bl) / .17; if (u >= 1) { st.bl = -1; if (st.dbl) { st.dbl = false; st.nb = now + .1; } } else bl = Math.sin(u * Math.PI); }
+  if (st.sq < 0 && now > st.ns) { st.sq = now; st.ns = now + 12 + Math.random() * 10; }
+  let sq = 0; if (st.sq >= 0) { const u = (now - st.sq) / 1.2; if (u >= 1) st.sq = -1; else sq = Math.sin(Math.min(1, u * 1.15) * Math.PI); }
+  const bob = Math.sin(now * 2.1) * w * .012, br = 1 + Math.sin(now * 2.1 + .6) * .012;
+  c.save(); c.translate(x + w * .5, y + w * .8); c.scale(1 - (br - 1) * .6, br); c.translate(-(x + w * .5), -(y + w * .8) + bob);
+  c.save(); c.translate(st.gx * w * .008, st.gy * w * .006); aDraw(c, 'body', 0, x, y, w, w); c.restore();
+  const ex = x + w * .516, ey = y + w * .482, sy = (1 - bl * .94) * (1 - sq * .5), sx = 1 + sq * .05 + bl * .03;
+  c.save(); c.translate(ex + st.gx * w * .07, ey + st.gy * w * .05 - sq * w * .012); c.scale(sx, Math.max(.05, sy)); c.translate(-ex, -ey); aDraw(c, 'eyes', 0, x, y, w, w); c.restore();
+  c.save(); c.translate(x + w * .5 + Math.sin(now * 1.7) * w * .006, y + w * .5 + Math.cos(now * 2.3) * w * .005); c.rotate(Math.sin(now * 1.1) * .045 + st.gx * .03); c.translate(-(x + w * .5), -(y + w * .5)); aDraw(c, 'ring', 0, x, y, w, w); c.restore();
+  c.restore(); return true;
 }
