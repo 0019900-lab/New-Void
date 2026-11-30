@@ -85,15 +85,16 @@ function runway(n, seq0, par) {
   let lc = 0; seq.forEach((k, i) => { if (k == 'cp' && (x - lc < 38 || seq.slice(i + 1).reduce((a, q) => a + PW[q], 0) < 26)) return; if (k == 'cp') lc = x; const c = seen[k] = (seen[k] || 0) + 1, nv = VAR[k] || 1, v = nv > 1 ? ((c - 1) + Math.floor((c - 1) / nv)) % nv : 0; let rc = PAT[k](x, v); if (MIRROR.includes(k) && c % 2 == 0) rc = rc.map(q => [x + PW[k] - (q[0] - x) - q[2], q[1], q[2], q[3], q[4]]); r.push(...rc); x += PW[k]; });
   r.push([x + 2, 9, 1, 1, 'G']); const w = x + 6; r.unshift([1, 10, w - 2, 1, '#']); return { n, w, h: 12, r, par, need: needOf(seq), seq };
 }
-function tower(name, n1, n2, n3, par) { // n1 spike ledges, n2 crumbling ledges, n3 (odd) glass+bounce stages
+function tower(name, n1, n2, n3, par, s1 = '', s2 = '') { // n1 ledge floors, n2 crumbling floors, n3 (odd) glass+bounce stages. s1/s2: per-floor modifiers: . plain, ^ spike, L pulsing laser across the shaft, > < cosmic current, e star on the ledge
   const H = 3 * (n1 + n2) + 5 * n3 + 5, L = i => H - 5 - 3 * i, r = [[2, H - 2, 2, 1, '^'], [1, H - 2, 1, 1, 'S']];
   const ledge = (right, y) => right ? [3, y, 2, 1, '#'] : [1, y, 2, 1, '#'];
-  for (let i = 0; i < n1; i++) { const y = L(i), right = i % 2 == 0; r.push(ledge(right, y)); if (i % 3 == 2) r.push(right ? [3, y - 1, 1, 1, '^'] : [2, y - 1, 1, 1, '^']); }
+  const mod = (m, y, right, i) => { if (m == '^') r.push(right ? [3, y - 1, 1, 1, '^'] : [2, y - 1, 1, 1, '^']); else if (m == 'L' && i > 0) r.push([1, y - 2, 4, 1, 'J']); else if (m == '>' || m == '<') r.push([1, y - 3, 4, 3, m]); else if (m == 'e') r.push([right ? 3 : 1, y - 1, 1, 1, 'e']); };
+  for (let i = 0; i < n1; i++) { const y = L(i), right = i % 2 == 0; r.push(ledge(right, y)); mod(s1[i] === undefined ? (i % 3 == 2 ? '^' : '.') : s1[i], y, right, i); }
   r.push([1, L(n1 - 1) - 1, 1, 1, 'C']);
-  for (let i = n1; i < n1 + n2; i++) { const y = L(i), right = i % 2 == 0; r.push(i == n1 ? ledge(right, y) : right ? [4, y, 1, 1, 'c'] : [1, y, 1, 1, 'c']); }
+  for (let i = n1; i < n1 + n2; i++) { const y = L(i), right = i % 2 == 0; r.push(i == n1 ? ledge(right, y) : right ? [4, y, 1, 1, 'c'] : [1, y, 1, 1, 'c']); if (i > n1) { const m = s2[i - n1]; if (m == 'L' || m == '>' || m == '<') mod(m, y, right, i); } }
   const y0 = L(n1 + n2 - 1) - 3, gt = y0 - 5 * (n3 - 1) - 3, gh = 5 * (n3 - 1) + 7; r.push([0, gt, 1, gh, 'g'], [5, gt, 1, gh, 'g']);
   for (let k = 0; k < n3; k++) { const y = y0 - 5 * k, right = k % 2 == 0; r.push(ledge(right, y)); if (k < n3 - 1) r.push(right ? [4, y - 1, 1, 1, 'b'] : [1, y - 1, 1, 1, 'b']); else r.push([3, y - 1, 1, 1, 'G']); }
-  r.push([3, y0 - 1, 1, 1, 'C'], [1, y0 + 2, 1, 1, 'B']); // one checkpoint after the spike floors, one before the glass section (never back-to-back)
+  r.push([3, y0 - 1, 1, 1, 'C'], [1, y0 + 2, 1, 1, 'B']); // one checkpoint after the first stage, one before the glass section (never back-to-back)
   return { n: name, w: 6, h: H, r, par };
 }
 const PNEED = { dashgap: ['dash', 'فجوات واسعة'], dashchain: ['dash', 'سلسلة فجوات'], patrol: ['dash', 'أعداء'], guard: ['dash', 'حرّاس'], starpair: ['dash', 'أعداء'], cometzone: ['dash', 'مذنّبات'], gauntlet: ['dash', 'أعداء'], gauntlet2: ['dash', 'أعداء'], sawrun2: ['time', 'مناشير'], shieldwalk: ['shield', 'ممر أشواك بسقف'], sawrun: ['time', 'مناشير'], blinkwall: ['blink', 'جدار سميك'], blinkmaze: ['blink', 'جدران متاهة'], blinkpit: ['blink', 'حفرة عريضة'], skirmish: ['dash', 'أعداء'], duelguard: ['dash', 'أعداء'], dashtower: ['dash', 'فجوات واسعة'], sawrun3: ['time', 'مناشير'], shieldwalk2: ['shield', 'ممر أشواك بسقف'], shieldwalk3: ['shield', 'ممر أشواك بسقف'], blinkdouble: ['blink', 'جدران متتالية'], counterflow: ['dash', 'تيار عكسي + أعداء'], laserblink: ['blink', 'جدار + ليزر'], skybridge: ['time', 'مناشير فوق حفرة'] };
@@ -107,11 +108,11 @@ const LEVELS = [
   runway('قلب المجلس', ['shieldwalk', 'cp', 'gauntlet', 'cometzone', 'cp', 'guard', 'shieldwalk', 'cp', 'starpair', 'dashchain', 'cp', 'gauntlet', 'cometzone', 'shieldwalk', 'cp', 'guard', 'starpair', 'crumble', 'gauntlet'], 220),
   { n: 'رئيس المجلس', w: 32, h: 12, par: 90, r: [[1, 10, 30, 1, '#'], [5, 7, 4, 1, '#'], [23, 7, 4, 1, '#'], [14, 5, 4, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'Z'], [16, 3, 1, 1, 'X']] },
   runway('ساعة الكون', ['sawrun', 'cp', 'spikes', 'stairs', 'cp', 'guard', 'sawrun', 'cp', 'cometzone', 'dashchain', 'cp', 'sawrun', 'gauntlet'], 200),
-  tower('برج الساعة', 8, 14, 5, 120),
+  tower('برج الساعة', 8, 14, 5, 120, '..L.>^e<', '.L..>.L<..L.>.'),
   runway('عاصفة الزمن', ['gauntlet', 'sawrun', 'cp', 'bounce', 'shieldwalk', 'cp', 'sawrun', 'cometzone', 'starpair', 'cp', 'dashgap', 'sawrun', 'cp', 'gauntlet', 'guard', 'sawrun', 'shieldwalk'], 260),
   { n: 'ساعي الزمن', w: 32, h: 12, par: 100, r: [[1, 10, 30, 1, '#'], [4, 7, 3, 1, '#'], [25, 7, 3, 1, '#'], [11, 6, 3, 1, '#'], [18, 6, 3, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'V'], [16, 3, 1, 1, 'Y']] },
   runway('ثقب الدودة', ['blinkwall', 'cp', 'laserhall', 'currentrun', 'laserblink', 'skybridge', 'cp', 'counterflow', 'skylift', 'blinkpit', 'lasergauntlet', 'cp', 'rooftop', 'blinkwall', 'laserblink', 'currentrun', 'cp', 'skybridge', 'laserhall', 'counterflow', 'blinkpit', 'cp', 'lasergauntlet', 'rooftop'], 330),
-  tower('برج الصدع', 12, 12, 9, 150),
+  tower('برج الصدع', 12, 12, 9, 150, '..>.L^.<Le.>', '.L.<.>L.<.L>'),
   runway('صدع الأبعاد', ['blinkmaze', 'laserhall', 'cp', 'shieldwalk', 'currentrun', 'skybridge', 'cp', 'laserblink', 'rooftop', 'lasergauntlet', 'cp', 'shieldwalk2', 'skylift', 'blinkwall', 'cp', 'sawrun', 'laserblink', 'currentrun', 'cp', 'skybridge', 'blinkmaze', 'lasergauntlet', 'cp', 'laserhall', 'shieldwalk3', 'rooftop', 'cp', 'blinkdouble', 'sawrun2', 'laserblink'], 460),
   runway('بئر الجاذبية', ['well', 'laserhall', 'cp', 'counterflow', 'well2', 'skylift', 'cp', 'guard', 'well3', 'lasergauntlet', 'cp', 'shieldwalk', 'well', 'currentrun', 'cp', 'sawrun2', 'well2', 'rooftop', 'cp', 'skybridge', 'well3', 'counterflow', 'cp', 'duelguard', 'well', 'laserhall', 'cp', 'shieldwalk2', 'well2', 'lasergauntlet'], 460),
   runway('مدار الانهيار', ['well3', 'counterflow', 'cp', 'laserblink', 'well', 'rooftop', 'cp', 'shieldwalk', 'well2', 'lasergauntlet', 'cp', 'skylift', 'well3', 'laserhall', 'cp', 'blinkdouble', 'well', 'counterflow', 'cp', 'shieldwalk3', 'well2', 'currentrun', 'cp', 'laserblink', 'well3', 'rooftop', 'cp', 'lasergauntlet', 'well', 'blinkmaze', 'cp', 'counterflow', 'laserhall', 'shieldwalk2', 'well2'], 520),
@@ -150,7 +151,7 @@ function load(i) {
     if (ch == 'c') crumbs.push({ x, y, s: 0, t: 0 });
     if ('DBKRHZTWVLNO'.includes(ch)) { hints.push({ x, y, k: ch }); if (ch == 'O') wells.push({ x: x + .5, y: y + .5 }); G[y][x] = '.'; }
     if (ch == 'X' || ch == 'Y' || ch == 'A') { boss = { x, y, hx: x + .5, hp: 6, cd: 2, tm: 0, inv: 0, warn: false, k: ch, ai: 1, tp: 2.4 }; G[y][x] = '.'; }
-    if ('emkwqj'.includes(ch)) { let hh = 1; if (ch == 'j') while (G[y + hh] && G[y + hh][x] == 'j') { G[y + hh][x] = '.'; hh++; } en.push({ t: ch, x: x + .1, y: y + .2, hx: x + .1, hy: y + .2, dir: -1, st: 0, tm: 0, cd: 1.2, vx: 0, vy: 0, dead: false, dAt: 0, ph: Math.PI, h: hh, o: ((x * .61) % 1) * 3 }); G[y][x] = '.'; }
+    if ('emkwqjJ'.includes(ch)) { let hh = 1, ww = 1; if (ch == 'j') while (G[y + hh] && G[y + hh][x] == 'j') { G[y + hh][x] = '.'; hh++; } if (ch == 'J') while (G[y][x + ww] == 'J') { G[y][x + ww] = '.'; ww++; } en.push({ t: ch, x: x + .1, y: y + .2, hx: x + .1, hy: y + .2, dir: -1, st: 0, tm: 0, cd: 1.2, vx: 0, vy: 0, dead: false, dAt: 0, ph: Math.PI, h: hh, w: ww, o: ((x * .61 + y * .37) % 1) * 3 }); G[y][x] = '.'; }
   }
   dust.length = 0; for (let k = 0; k < W * 1.2; k++) dust.push({ x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0 });
   flash = 0; buildCache(); spawn(); const cm = camTarget(); cam.x = cm.x; cam.y = cm.y; onLevelLoad(i);
@@ -297,7 +298,7 @@ function update(dt) {
   // world interaction: bounce pads, crumbling floor, checkpoints, dust pulled by gravity
   if (p.on) {
     const bx = Math.floor(p.x + .4), by = Math.floor(p.y + p.h + .1), t = G[by] && G[by][bx];
-    if (t == 'b') { p.vy = -25.5; p.on = false; squash(.6, 1.4); burst(p.x + .4, p.y + .8, 10, '#5ee7ff', 5); tip('bounce'); sfx('bounce'); }
+    if (t == 'b') { bnc[bx + ',' + by] = performance.now(); p.vy = -25.5; p.on = false; squash(.6, 1.4); burst(p.x + .4, p.y + .8, 10, '#5ee7ff', 5); tip('bounce'); sfx('bounce'); }
     if (t == 'c') { const k = crumbs.find(q => q.x == bx && q.y == by); if (k && !k.s) { k.s = 1; k.t = .4; tip('crumble'); } }
   }
   for (const k of crumbs) {
@@ -353,7 +354,8 @@ function render() {
     if (c == '>' || c == '<') { const d = c == '>' ? 1 : -1; ctx.fillStyle = 'rgba(94,231,255,.09)'; ctx.fillRect(x, y, 1, 1); ctx.strokeStyle = 'rgba(190,245,255,.65)'; ctx.lineWidth = .07; const o = ((time * 1.4 * d + x * .37 + y * .21) % 1 + 1) % 1; ctx.beginPath(); ctx.moveTo(x + .3 + o * .4 - d * .1, y + .3); ctx.lineTo(x + .3 + o * .4 + d * .12, y + .5); ctx.lineTo(x + .3 + o * .4 - d * .1, y + .7); ctx.stroke(); }
     else if (c == 'U') { ctx.fillStyle = 'rgba(94,231,255,.1)'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = 'rgba(190,245,255,.6)'; const o = (time * 2 + y * .37 + x * .21) % 1; ctx.fillRect(x + .45, y + 1 - o, .1, .25);
     } else if (c == 'g') { ctx.fillStyle = '#12082a'; ctx.fillRect(x, y, 1, 1); ctx.strokeStyle = 'rgba(214,120,255,.75)'; ctx.lineWidth = .04; ctx.strokeRect(x + .06, y + .06, .88, .88); const sw = time * 1.5 + x * .7 + y * .5; ctx.beginPath(); ctx.arc(x + .5, y + .5, .22, sw, sw + 4); ctx.stroke(); ctx.fillStyle = 'rgba(214,120,255,.6)'; ctx.fillRect(x + .48 + Math.cos(sw) * .3, y + .48 + Math.sin(sw) * .3, .05, .05);
-    } else if (c == 'b') { ctx.fillStyle = '#0e6f86'; ctx.fillRect(x + .1, y + .75, .8, .25); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(x + .05, y + .6 + Math.sin(time * 8) * .03, .9, .15);
+    } else if (c == 'b') { const t0 = bnc[x + ',' + y], ag = t0 ? (performance.now() - t0) / 1000 : 9, cp = ag < .07 ? ag / .07 * .34 : ag < .22 ? .34 - (ag - .07) / .15 * .5 : ag < .45 ? -.16 * (1 - (ag - .22) / .23) : 0; // spring: plate top = tile top (Void touches it), compresses on press, overshoots, settles
+      const top = y + cp + .2, bot = y + .8; ctx.fillStyle = '#0e6f86'; ctx.fillRect(x + .1, bot, .8, .2); ctx.strokeStyle = '#2fb8d6'; ctx.lineWidth = .07; ctx.beginPath(); ctx.moveTo(x + .25, bot); for (let k = 1; k <= 4; k++) ctx.lineTo(x + (k % 2 ? .75 : .25), bot + (top - bot) * k / 4); ctx.stroke(); ctx.fillStyle = '#5ee7ff'; ctx.fillRect(x + .05, y + cp, .9, .2); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x + .12, y + cp + .03, .76, .05);
     } else if (c == 'c') { const k = crumbs.find(q => q.x == x && q.y == y), sh = k && k.s == 1 ? (Math.random() - .5) * .08 : 0; ctx.fillStyle = '#3b2250'; ctx.fillRect(x + sh, y, 1, 1); ctx.strokeStyle = '#a77bd6'; ctx.lineWidth = .04; ctx.strokeRect(x + .06 + sh, y + .06, .88, .88); ctx.beginPath(); ctx.moveTo(x + .3, y + .1); ctx.lineTo(x + .5, y + .5); ctx.lineTo(x + .35, y + .9); ctx.stroke();
     } else if (c == 'C') {
       const on = lit.has(x + ',' + y), a0 = time * (on ? 2 : .6); ctx.save(); ctx.translate(x + .5, y + .5);
@@ -502,7 +504,7 @@ function updEnemies(dt) {
   for (let i = hz.length - 1; i >= 0; i--) { const h = hz[i]; h.t -= dt; if (h.t < .8 && h.t > 0 && state == 'play' && p.y + p.h > 9.55 && p.x + p.w > h.x && p.x < h.x + h.w) die(); if (h.t <= -.2) hz.splice(i, 1); }
   for (const e of en) {
     if (e.dead) continue; let ex = e.x + .4, ey = e.y + .4;
-    if (e.t == 'j') { e.tm += dt; const c = (e.tm + e.o) % 3; e.on = c > 1.4; e.warn = c > 1 && !e.on; if (e.on && state == 'play' && dashT <= 0 && Math.abs(px - ex) < .52 && py > e.y - .1 && py < e.y + e.h + .1) die(); continue; } // laser: 1.4s off (last .4s flickers), 1.6s on. A dash passes through it
+    if (e.t == 'j' || e.t == 'J') { e.tm += dt; const c = (e.tm + e.o) % 3; e.on = c > 1.4; e.warn = c > 1 && !e.on; const hit = e.t == 'J' ? (px > e.x - .1 && px < e.x - .1 + e.w && Math.abs(py - (e.y + .3)) < .5) : (Math.abs(px - ex) < .52 && py > e.y - .1 && py < e.y + e.h + .1); if (e.on && state == 'play' && dashT <= 0 && hit) die(); continue; } // laser: 1.4s off (last .4s flickers), 1.6s on. A dash passes through it
     if (Math.abs(ex - px) < 11 && Math.abs(ey - py) < 8) tip(e.t == 'q' ? 'saw' : 'enemy');
     if (e.t == 'e') { // star: patrols a short range, turns at walls/edges
       const nx = e.x + e.dir * 2.4 * dt, fx = e.dir > 0 ? nx + .85 : nx - .05;
@@ -527,10 +529,10 @@ function updEnemies(dt) {
   }
   for (let i = orbs.length - 1; i >= 0; i--) {
     const o = orbs[i]; o.x += o.vx * dt; o.y += o.vy * dt; let rm = S(o.x, o.y) || Math.abs(o.x - px) > 30;
-    if (o.rf && o.o && !o.o.dead) { const dx = o.o.x + .4 - o.x, dy = o.o.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 14; o.vy = dy / d * 14; }
+    if (o.rf && o.o && !o.o.dead) { const dx = o.o.x + .4 - o.x, dy = o.o.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 14 * (o.rt ? Math.min(1, .2 + (performance.now() - o.rt) / 375) : 1); o.vy = dy / d * 14 * (o.rt ? Math.min(1, .2 + (performance.now() - o.rt) / 375) : 1); }
     if (boss && o.rf && boss.inv <= 0 && Math.hypot(o.x - boss.x - .4, o.y - boss.y - .4) < 1.3) { hurtBoss(); rm = true; }
     if (!rm && !o.rf && state == 'play' && Math.hypot(o.x - px, o.y - py) < .6) {
-      if (dashT > 0) { o.rf = true; const dx = o.o.x + .4 - o.x, dy = o.o.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 14; o.vy = dy / d * 14; burst(o.x, o.y, 10, '#5ee7ff', 6); canDash = true; dashCD = 0; tip('reflect'); unlock('refl'); sfx('kill'); } else { die(); rm = true; }
+      if (dashT > 0) { o.rf = true; const dx = o.o.x + .4 - o.x, dy = o.o.y + .4 - o.y, d = Math.hypot(dx, dy) || 1; o.vx = dx / d * 14 * .2; o.vy = dy / d * 14 * .2; o.rt = performance.now(); hitstop = Math.max(hitstop, .05); shake = Math.max(shake, .14); vib(28); burst(o.x, o.y, 16, '#ffffff', 7); burst(o.x, o.y, 10, '#5ee7ff', 6); canDash = true; dashCD = 0; tip('reflect'); unlock('refl'); sfx('kill'); } // impact feel: micro freeze + vibration, the orb crawls for an instant then rockets back else { die(); rm = true; }
     }
     if (!rm && o.rf) for (const e of en) if (!e.dead && e.t != 'q' && e.t != 'w' && Math.hypot(o.x - e.x - .4, o.y - e.y - .4) < .7) { killEn(e); rm = true; break; }
     if (rm) orbs.splice(i, 1);
@@ -553,7 +555,9 @@ function drawEnemies() {
     ctx.fillStyle = boss.warn ? '#fff' : '#ff4f6d'; for (const ex of [-.35, .35]) { ctx.beginPath(); ctx.arc(ex, -.1, boss.warn ? .3 : .22, 0, 6.283); ctx.fill(); } ctx.restore();
   }
   for (const e of en) {
-    if (e.dead) continue; if (e.t == 'j') { const bx = e.x + .4, y0 = e.y, y1 = e.y + e.h; ctx.fillStyle = '#7a5cff'; ctx.fillRect(bx - .22, y0 - .12, .44, .2); ctx.fillRect(bx - .22, y1 - .08, .44, .2); ctx.fillStyle = e.on ? '#ff4f6d' : '#b6a0ff'; ctx.fillRect(bx - .1, y0 - .05, .2, .1); ctx.fillRect(bx - .1, y1 - .05, .2, .1);
+    if (e.dead) continue; if (e.t == 'J') { const x0 = e.x - .1, x1 = x0 + e.w, cy = e.y + .3; ctx.fillStyle = '#7a5cff'; ctx.fillRect(x0 - .05, cy - .22, .2, .44); ctx.fillRect(x1 - .15, cy - .22, .2, .44); ctx.fillStyle = e.on ? '#ff4f6d' : '#b6a0ff'; ctx.fillRect(x0 + .1, cy - .1, .1, .2); ctx.fillRect(x1 - .2, cy - .1, .1, .2);
+      if (e.on) { ctx.fillStyle = 'rgba(255,79,109,.28)'; ctx.fillRect(x0 + .2, cy - .24, e.w - .4, .48); ctx.fillStyle = '#ffe0e8'; ctx.fillRect(x0 + .2, cy - .07 + Math.sin(time * 60) * .02, e.w - .4, .14); } else if (e.warn && Math.sin(time * 38) > 0) { ctx.fillStyle = 'rgba(255,120,150,.55)'; ctx.fillRect(x0 + .2, cy - .03, e.w - .4, .06); } else { ctx.fillStyle = 'rgba(160,140,255,.22)'; ctx.fillRect(x0 + .2, cy - .02, e.w - .4, .04); } continue; }
+    if (e.t == 'j') { const bx = e.x + .4, y0 = e.y, y1 = e.y + e.h; ctx.fillStyle = '#7a5cff'; ctx.fillRect(bx - .22, y0 - .12, .44, .2); ctx.fillRect(bx - .22, y1 - .08, .44, .2); ctx.fillStyle = e.on ? '#ff4f6d' : '#b6a0ff'; ctx.fillRect(bx - .1, y0 - .05, .2, .1); ctx.fillRect(bx - .1, y1 - .05, .2, .1);
       if (e.on) { ctx.fillStyle = 'rgba(255,79,109,.28)'; ctx.fillRect(bx - .24, y0, .48, e.h); ctx.fillStyle = '#ffe0e8'; ctx.fillRect(bx - .07 + Math.sin(time * 60) * .02, y0, .14, e.h); } else if (e.warn && Math.sin(time * 38) > 0) { ctx.fillStyle = 'rgba(255,120,150,.55)'; ctx.fillRect(bx - .03, y0, .06, e.h); } else { ctx.fillStyle = 'rgba(160,140,255,.22)'; ctx.fillRect(bx - .02, y0, .04, e.h); } continue; }
     if (e.t == 'q') { ctx.strokeStyle = 'rgba(176,124,255,.35)'; ctx.lineWidth = .08; ctx.beginPath(); ctx.moveTo(e.x + .4, e.hy - 5 + .4); ctx.lineTo(e.x + .4, e.hy + .4); ctx.stroke(); } ctx.save(); ctx.translate(e.x + .4, e.y + .4);
     if (e.t == 'e') { ctx.rotate(time * 2); ctx.fillStyle = '#ffd36b'; ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? .22 : .46, a = k * .6283; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.fillStyle = '#7a3b00'; ctx.beginPath(); ctx.arc(0, 0, .12, 0, 6.283); ctx.fill(); }

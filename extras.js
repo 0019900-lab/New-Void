@@ -1,6 +1,9 @@
 'use strict';
 /* VOID - personality layer (loaded BEFORE game.js; reads its globals at runtime). */
-const pick = a => { if (!a._b || !a._b.length) { a._b = a.map((_, i) => i); for (let i = a._b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a._b[i], a._b[j]] = [a._b[j], a._b[i]]; } } return a[a._b.pop()]; };
+const pickRaw = a => { if (!a._b || !a._b.length) { a._b = a.map((_, i) => i); for (let i = a._b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a._b[i], a._b[j]] = [a._b[j], a._b[i]]; } } return a[a._b.pop()]; };
+// Movie-quote lines (English movie lines + film-title jokes) are rare on purpose: at most once per ~5 minutes and only ~40% of the time they come up; otherwise another line from the same category is used.
+const MOVIE = t => /[A-Za-z]{4,}/.test(t) || /شاهد ما شافش|غبي منه فيه|الهروب!|سبارتا/.test(t); let lastMovie = -1e9;
+const pick = a => { let t = pickRaw(a); if (a._q && MOVIE(t)) { const now = performance.now(); if (now - lastMovie < 300000 || Math.random() < .6) { for (let i = 0; i < 8 && MOVIE(t); i++) t = pickRaw(a); } if (MOVIE(t)) lastMovie = now; } return t; };
 function wrap(t, mw) { const l = []; let c = ''; for (const x of t.split(' ')) { const n = c ? c + ' ' + x : x; if (ctx.measureText(n).width > mw && c) { l.push(c); c = x; } else c = n; } l.push(c); return l; }
 
 // ---------- Void's comments ----------
@@ -19,7 +22,7 @@ function sfx(k) {
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d);
   } catch (e) { }
 }
-const VID = new Map(); for (const k in Q) Q[k].forEach((t, i) => VID.set(t, k + '_' + String(i + 1).padStart(2, '0')));
+for (const k in Q) Q[k]._q = 1; const VID = new Map(); for (const k in Q) Q[k].forEach((t, i) => VID.set(t, k + '_' + String(i + 1).padStart(2, '0')));
 const va = new Audio(); va.preload = 'auto';
 const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
 function unlockAudio() { try { va.src = SIL; const p = va.play(); if (p && p.then) p.then(() => va.pause()).catch(() => { }); } catch (e) { } }
