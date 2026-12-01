@@ -375,3 +375,9 @@
 - [x] **كارت مكافأة الزعيم:** النص كان بيطلع برا الكرت لأن الـwrap بيقيس بخط الاسم الكبير. دلوقتي الخط بيتظبط ويصغّر لحد ما الوصف يخش في الكرت. (rewardRender في ui.js)
 - ⚠️ ما اتلعبش على موبايل. اتجرّب في Chromium: صفر أخطاء، الريح متصلة، الإعادة بترسم العالم. لو terrace/skylift صعبين قولّي المرحلة والمكان.
 - sw.js → void-v38
+
+## v39 - new art pass (skin.js)
+- New `skin.js` draws the hand-painted art pack through the AS loader; every call falls back to the old code-drawn look if an image is missing.
+- Wired: world/tower/boss-arena backgrounds, menu background, autotile walls (bit = EXPOSED side), spikes, crumble, spring, checkpoint, goal, lift, dark-matter wall, saw, comet, 3 bosses (intro/idle/attacks/hurt/phase/defeat/boom), boss floor spikes, shield + time overlays, FX (enemy pop, bounce, checkpoint), ability icons, HUD plaques, achievement badges, boss emblem + title card.
+- Converted but not wired yet: acq cards, void hurt/throw/eat/pause/newpower sheets, 9-slice UI kit, edible block, avatar slots.
+- assets are lazy-loaded (not pre-cached by the service worker). Rebuild lists with `python3 tools/make_manifest.py`.

@@ -69,6 +69,7 @@ function uiBtn(x, y, w, h, label, fn, o = {}) {
 const cosS = Array.from({ length: 130 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), p: Math.random() * 6.28 })); let cosG = null, cosKey = '', shoot = { on: 0, t: 0, t0: 0, x: 0, y: 0 };
 const NEB = [[.2, .3, .6, 'rgba(120,64,255,.26)', .13, .09], [.82, .72, .55, 'rgba(40,170,255,.15)', .1, .12], [.55, .08, .45, 'rgba(255,80,170,.10)', .08, .1]];
 function drawCosmos(now) {
+  if (SK.menuBg(now)) return;
   const key = CW + 'x' + CH; if (key != cosKey) { cosKey = key; cosG = ctx.createLinearGradient(0, 0, 0, CH); cosG.addColorStop(0, '#060214'); cosG.addColorStop(.55, '#120833'); cosG.addColorStop(1, '#0a0420'); }
   ctx.fillStyle = cosG; ctx.fillRect(0, 0, CW, CH);
   if (!lowfx) NEB.forEach(([bx, by, r, col, sx, sy], i) => { const x = CW * (bx + Math.sin(now * sx + i) * .06), y = CH * (by + Math.cos(now * sy + i * 2) * .08), R = Math.max(CW, CH) * r, g = ctx.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH); });
@@ -186,7 +187,8 @@ function achRender() {
   ACH.forEach((a, i) => {
     const on = !!ach[a[0]], c = cols - 1 - (i % cols), x = gap + c * (cw + gap), y = y0 + Math.floor(i / cols) * st;
     rr(x, y, cw, ch, 12); ctx.fillStyle = on ? 'rgba(58,29,122,.85)' : 'rgba(23,17,43,.75)'; ctx.fill(); ctx.strokeStyle = on ? PAL.gold : '#3a3358'; ctx.lineWidth = on ? 2 : 1.5; ctx.stroke();
-    ctx.globalAlpha = on ? 1 : .5; fitTxt((on ? '🏆 ' : '🔒 ') + a[1], x + cw / 2, y + ch * .33, cw - 14, Math.min(16, ch * .28), on ? PAL.gold : '#cdbfff', 'center'); fitTxt(a[2], x + cw / 2, y + ch * .7, cw - 14, Math.min(12, ch * .22), PAL.fg, 'center', false); ctx.globalAlpha = 1;
+    const bd = SK.badge(a[0], on, x + ch * .55, y + ch / 2, ch * .92) ? ch * 1.05 : 0;
+    ctx.globalAlpha = on ? 1 : .5; fitTxt((bd ? '' : (on ? '🏆 ' : '🔒 ')) + a[1], x + cw / 2 + bd / 2, y + ch * .33, cw - 14 - bd, Math.min(16, ch * .28), on ? PAL.gold : '#cdbfff', 'center'); fitTxt(a[2], x + cw / 2 + bd / 2, y + ch * .7, cw - 14 - bd, Math.min(12, ch * .22), PAL.fg, 'center', false); ctx.globalAlpha = 1;
   });
   const bw = Math.min(CW * .27, 250); uiBtn(CW / 2 - bw / 2, CH * .86, bw, CH * .105, 'رجوع', showMenu);
 }
@@ -261,14 +263,15 @@ function drawHUD() {
   { const fa = 1 - (performance.now() - rfT) / 200; if (fa > 0) { ctx.save(); ctx.fillStyle = `rgba(255,255,255,${fa * .4})`; ctx.fillRect(0, 0, CW, CH); ctx.restore(); } } // reflect flash
 
   const m = Math.max(10, CW * .016), hh = Math.max(32, T * 1.05), fs = Math.max(13, T * .42), r = hh * .52;
-  ctx.direction = 'ltr'; pill(m, m, hh * 3.1, hh * 1.25); txt(`☠ ${lvlDeaths}`, m + hh * .3, m + hh * .42, fs * 1.05, PAL.fg, 'left', true, 'ltr'); txt('إجمالي ' + deaths, m + hh * .3, m + hh * .95, fs * .6, PAL.dim, 'left', false, 'rtl');
+  ctx.direction = 'ltr'; if (SK.plate('ui/hud_death.webp', m, m, hh * 3.1, hh * 1.25)) { txt(String(lvlDeaths), m + hh * 1.3, m + hh * .56, fs * 1.1, PAL.fg, 'left', true, 'ltr'); txt('إجمالي ' + deaths, m + hh * 1.3, m + hh * 1.0, fs * .55, PAL.dim, 'left', false, 'rtl'); } else { pill(m, m, hh * 3.1, hh * 1.25); txt(`☠ ${lvlDeaths}`, m + hh * .3, m + hh * .42, fs * 1.05, PAL.fg, 'left', true, 'ltr'); txt('إجمالي ' + deaths, m + hh * .3, m + hh * .95, fs * .6, PAL.dim, 'left', false, 'rtl'); }
   const px = CW - m - r, py = m + r; ctx.beginPath(); ctx.arc(px, py, r, 0, 6.283); ctx.fillStyle = 'rgba(16,8,40,.62)'; ctx.fill(); ctx.strokeStyle = 'rgba(176,124,255,.5)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = PAL.fg; ctx.fillRect(px - r * .32, py - r * .38, r * .2, r * .76); ctx.fillRect(px + r * .12, py - r * .38, r * .2, r * .76);
-  const tw = hh * 2.5; pill(px - r - 8 - tw, m + r - hh * .45, tw, hh * .9); txt(runT.toFixed(2) + 's', px - r - 8 - tw / 2, m + r, fs, PAL.fg, 'center', true, 'ltr');
+  const tw = hh * 2.5; if (SK.plate('ui/hud_timer.webp', px - r - 8 - tw, m + r - hh * .45, tw, hh * .9)) txt(runT.toFixed(2) + 's', px - r - 8 - tw / 2 + hh * .3, m + r, fs, PAL.fg, 'center', true, 'ltr'); else { pill(px - r - 8 - tw, m + r - hh * .45, tw, hh * .9); txt(runT.toFixed(2) + 's', px - r - 8 - tw / 2, m + r, fs, PAL.fg, 'center', true, 'ltr'); }
   const t = '\u200F' + (lvl + 1) + ' — ' + LEVELS[lvl].n; ctx.font = `bold ${fs}px system-ui`; ctx.direction = 'rtl'; const w = ctx.measureText(t).width + fs * 2; pill(CW / 2 - w / 2, m, w, hh * .9); txt(t, CW / 2, m + hh * .45, fs, PAL.fg);
   ctx.direction = 'rtl';
 }
 function drawBossBar() {
   const bw = Math.min(CW * .4, 280), x = CW / 2 - bw / 2, y = Math.max(10, CW * .016) + Math.max(32, T * 1.05) * .9 + 8, gap = 4, sw = (bw - gap * 5) / 6;
+  SK.emblem(x - 26, y + 4, 38); SK.bossTitle();
   for (let i = 0; i < 6; i++) { rr(x + i * (sw + gap), y, sw, 9, 4); ctx.fillStyle = i < boss.hp ? '#ff4f6d' : 'rgba(255,255,255,.14)'; ctx.fill(); }
 }
 function drawResume() { const n = Math.ceil(resumeT / .3), k = 1 - ((resumeT / .3) % 1 || 1); ctx.fillStyle = 'rgba(10,6,24,.35)'; ctx.fillRect(0, 0, CW, CH); txt(String(n), CW / 2, CH / 2, CH * .22 * (1 + (1 - k) * .3), '#fff', 'center', true, 'ltr'); }

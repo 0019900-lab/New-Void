@@ -5,7 +5,7 @@ const AS = (() => {
   const imgs = {}; let list = null;
   const norm = p => String(p).replace(/^\.?\//, '');
   function load(p) { p = norm(p); if (imgs[p]) return imgs[p]; const im = new Image(), o = { im, ok: false, err: false }; im.onload = () => { o.ok = !!im.naturalWidth; }; im.onerror = () => { o.err = true; console.warn('asset missing: assets/' + p); }; im.src = 'assets/' + p; return imgs[p] = o; }
-  try { fetch('assets/manifest.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(m => { if (m && Array.isArray(m.files)) { list = new Set(m.files.map(norm)); list.forEach(load); } }).catch(() => { }); } catch (e) { }
+  try { fetch('assets/manifest.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(m => { if (m && Array.isArray(m.files)) { list = new Set(m.files.map(norm)); } }).catch(() => { }); } catch (e) { }
   return {
     has: p => !!(list && list.has(norm(p))),
     get(p) { p = norm(p); if (!list || !list.has(p)) return null; const o = load(p); return o.ok ? o.im : null; }, // image only when listed AND fully loaded

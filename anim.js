@@ -129,6 +129,7 @@ function drawDashBody(c, an) { // Void's own stretched dash frames (original fx_
   c.drawImage(im, (f % 4) * fw, ((f / 4) | 0) * fh, fw, fh, -SC * VS * h[0] / 256, -VCY - SC * VS * h[1] / 256, SC * VS, SC * VS); return true;
 }
 function drawShield(cx, cy, t) { // bubble shield centred on Void's body: rim, rotating glints, specular, orbiting sparks, activation pulse
+  if (SK.shield(cx, cy, t)) return;
   const low = typeof lowfx !== 'undefined' && lowfx, R = 1.0 * (1 + Math.sin(t * 3) * .025), age = 4 - shieldT, bl = shieldT < 1 ? .55 + .45 * Math.sin(t * 30) : 1;
   ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha = bl;
   const g = ctx.createRadialGradient(0, 0, R * .25, 0, 0, R); g.addColorStop(0, 'rgba(127,233,255,0)'); g.addColorStop(.65, 'rgba(127,233,255,.08)'); g.addColorStop(.92, 'rgba(127,233,255,.34)'); g.addColorStop(1, 'rgba(215,250,255,.6)');
@@ -143,6 +144,7 @@ function drawShield(cx, cy, t) { // bubble shield centred on Void's body: rim, r
   ctx.restore();
 }
 function drawTimeFx(cx, cy, t) { // slow-time: clock ring + hands, ripples and drifting sand around Void
+  if (SK.timefx(cx, cy, t)) return;
   if (!(timeT > 0)) return; const low = typeof lowfx !== 'undefined' && lowfx, age = 3 - timeT, fade = Math.min(1, timeT * 2.5, age * 6 + .2), R = .98;
   ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha = fade; ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(217,194,255,.8)'; ctx.lineWidth = .035; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.stroke();

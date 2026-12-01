@@ -1,12 +1,12 @@
 // Bump VERSION on every release so players get the update (it also refreshes the pre-cached art + voice).
-const VERSION = 'void-v38';
-const CORE = ['./', 'index.html', 'game.js', 'extras.js', 'ui.js', 'assets.js', 'anim.js', 'voicelines.js', 'manifest.json', 'void.png', 'icon-192.png', 'icon-512.png'];
+const VERSION = 'void-v39';
+const CORE = ['./', 'index.html', 'game.js', 'extras.js', 'ui.js', 'assets.js', 'skin.js', 'anim.js', 'voicelines.js', 'manifest.json', 'void.png', 'icon-192.png', 'icon-512.png'];
 const isMedia = u => /\/(anim|voice|assets)\//.test(u.pathname);
 // Best-effort: a missing/failed media file never breaks the install. Lists come from media.json + assets/manifest.json (tools/make_manifest.py).
 async function precacheMedia(c) {
   let list = [];
   try { list = list.concat(await (await fetch('media.json', { cache: 'no-cache' })).json()); } catch (e) { }
-  try { list = list.concat((await (await fetch('assets/manifest.json', { cache: 'no-cache' })).json()).files.map(f => 'assets/' + f)); } catch (e) { }
+  // assets/ (~35MB of art) is cached on first use by the fetch handler below, not pre-cached - keeps the first install light.
   list = [...new Set(list)];
   for (let i = 0; i < list.length; i += 8) await Promise.allSettled(list.slice(i, i + 8).map(p => c.add(p)));
 }
