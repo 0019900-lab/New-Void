@@ -381,3 +381,7 @@
 - Wired: world/tower/boss-arena backgrounds, menu background, autotile walls (bit = EXPOSED side), spikes, crumble, spring, checkpoint, goal, lift, dark-matter wall, saw, comet, 3 bosses (intro/idle/attacks/hurt/phase/defeat/boom), boss floor spikes, shield + time overlays, FX (enemy pop, bounce, checkpoint), ability icons, HUD plaques, achievement badges, boss emblem + title card.
 - Converted but not wired yet: acq cards, void hurt/throw/eat/pause/newpower sheets, 9-slice UI kit, edible block, avatar slots.
 - assets are lazy-loaded (not pre-cached by the service worker). Rebuild lists with `python3 tools/make_manifest.py`.
+
+## v40 - black-screen fix
+- Cause: `ui.js` declared `SK = []` (sparks array) and `skin.js` declares `const SK` -> SyntaxError, so the whole script died (black screen). Renamed the sparks array to `SPK` in ui.js. sw.js -> void-v40.
+- Rule: don't reuse global names across files (`SK` = skin.js, `SPK` = sparks).

@@ -315,9 +315,9 @@ function enterLevel(i) {
   LO = fillTo(LO, poolA(i), SLOTS); LP = fillTo(LP, poolP(i), PS); LD = { i, info: reqOf(i)[0] || LO[0], warn: 0, was: -1 }; started = false; setScr('loadout');
 }
 // ---------- shared juice ----------
-const PP = {}, SK = []; let skT = 0;
-function sparks(x, y, col, n = 14) { for (let j = 0; j < n; j++) { const a = Math.random() * 6.283, s = 50 + Math.random() * 150; SK.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .55 + Math.random() * .35, c: col }); } }
-function drawSparks() { const now = performance.now() / 1000, dt = Math.min(.05, now - (skT || now)); skT = now; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let j = SK.length - 1; j >= 0; j--) { const s = SK[j]; s.l -= dt; if (s.l <= 0) { SK.splice(j, 1); continue; } s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 160 * dt; ctx.globalAlpha = Math.min(1, s.l * 2.5); ctx.fillStyle = s.c; glint(ctx, s.x, s.y, 2.3); } ctx.restore(); ctx.globalAlpha = 1; }
+const PP = {}, SPK = []; let skT = 0;
+function sparks(x, y, col, n = 14) { for (let j = 0; j < n; j++) { const a = Math.random() * 6.283, s = 50 + Math.random() * 150; SPK.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .55 + Math.random() * .35, c: col }); } }
+function drawSparks() { const now = performance.now() / 1000, dt = Math.min(.05, now - (skT || now)); skT = now; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let j = SPK.length - 1; j >= 0; j--) { const s = SPK[j]; s.l -= dt; if (s.l <= 0) { SPK.splice(j, 1); continue; } s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 160 * dt; ctx.globalAlpha = Math.min(1, s.l * 2.5); ctx.fillStyle = s.c; glint(ctx, s.x, s.y, 2.3); } ctx.restore(); ctx.globalAlpha = 1; }
 function hot(x, y, w, h, key, fn) { UI.items.push({ x, y, w, h, key, fn }); return !!(UI.down && UI.down.key == key); }
 function abCard(x, y, w, h, k, order, mark, idx, age, key, fn) {
   const a = AB[k], eq = order >= 0, dn = hot(x, y, w, h, key, fn), pop = PP[k] = Math.max(0, (PP[k] || 0) - .045), sl = 1 - Math.min(1, Math.max(0, (age - idx * .07) / .3)), t = performance.now() / 1000;
