@@ -385,3 +385,13 @@
 ## v40 - black-screen fix
 - Cause: `ui.js` declared `SK = []` (sparks array) and `skin.js` declares `const SK` -> SyntaxError, so the whole script died (black screen). Renamed the sparks array to `SPK` in ui.js. sw.js -> void-v40.
 - Rule: don't reuse global names across files (`SK` = skin.js, `SPK` = sparks).
+
+## v41 - art placement pass 1 (HUD, buttons, tiles)
+- HUD: death counter + total now sit inside the plate bar (one line); timer unchanged.
+- Ability buttons: icon fills the whole ring (abIcR in assets.js), progress arc drawn on top; press feedback = sink 15% + white flash + expanding ring (ring(..., pr) in ui.js), decays slower (.045).
+- Spikes: each horizontal run is rebuilt from whole spikes (valley-to-valley cells found from the strip's alpha profile) - no more half spikes at the ends (SK.spikeRun, buildCache).
+- Goal portal: feet exactly on the floor line (alpha bbox), no size pulsing (only the glow pulses).
+- Spring: base on the tile bottom, plate top on the tile top (alpha bbox); bounce FX is smaller, drawn above the plate; removed the downward cyan particles.
+- Crumble tile: 1.22 tile wide, top-aligned.
+- New helper SK bbox(p, cell, n) = alpha bounds of a sheet cell -> use it to anchor any new sprite.
+- NOT done yet (pass 2): world-3 autotile wall look, tower background (portrait art on wide screen), comic cards bleeding into the tower background.

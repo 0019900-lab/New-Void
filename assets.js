@@ -14,4 +14,5 @@ const AS = (() => {
   };
 })();
 // Ability icon from assets/icons/<id>_ic.png (256px, see guide section 5). Returns true if drawn, false -> caller draws the emoji.
+function abIcR(id, x, y, r) { const im = AS.get('icons/' + id + '_ic.png'); if (!im) return false; const s = r * 2.06; ctx.drawImage(im, x - s / 2, y - s / 2, s, s); return true; } // icon fills the whole ring
 function abIc(id, x, y, size) { const im = AS.get('icons/' + id + '_ic.png'); if (!im) return false; const s = size * 1.25; ctx.drawImage(im, x - s / 2, y - s / 2, s, s); return true; }

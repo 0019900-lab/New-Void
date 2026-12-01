@@ -14,6 +14,32 @@ const SK = (() => {
     while (cw / 2 >= w && ch / 2 >= h) { const c = document.createElement('canvas'); c.width = Math.round(cw / 2); c.height = Math.round(ch / 2); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); src = c; cw = c.width; ch = c.height; }
     const o = document.createElement('canvas'); o.width = w; o.height = h; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h); return SC[k] = o;
   }
+
+  // ---------- layout helpers: measure the real (alpha) bounds of a sheet cell so every sprite can be anchored to the ground / tile top exactly ----------
+  const BB = {};
+  function bbox(p, i, n) {
+    const k = p + '|' + i; if (BB[k]) return BB[k]; const im = g(p); if (!im) return null; const cw = im.width / n, c = document.createElement('canvas'); c.width = 64; c.height = Math.max(1, Math.round(64 * im.height / cw));
+    const x = c.getContext('2d'); x.drawImage(im, i * cw, 0, cw, im.height, 0, 0, c.width, c.height); let d; try { d = x.getImageData(0, 0, c.width, c.height).data; } catch (e) { return BB[k] = { l: 0, t: 0, r: 1, b: 1 }; }
+    let l = c.width, r = 0, t = c.height, b = 0; for (let yy = 0; yy < c.height; yy++) for (let xx = 0; xx < c.width; xx++) if (d[(yy * c.width + xx) * 4 + 3] > 40) { if (xx < l) l = xx; if (xx > r) r = xx; if (yy < t) t = yy; if (yy > b) b = yy; }
+    if (r < l) return BB[k] = { l: 0, t: 0, r: 1, b: 1 }; return BB[k] = { l: l / c.width, r: (r + 1) / c.width, t: t / c.height, b: (b + 1) / c.height };
+  }
+  // spike strips are cut into whole spikes (valley to valley) so a row of spikes never starts or ends with a half spike
+  const SPC = {};
+  function spikeCells(p) {
+    if (SPC[p]) return SPC[p]; const im = g(p); if (!im) return null; const W0 = im.width, H0 = im.height, cv = document.createElement('canvas'); cv.width = W0; cv.height = H0; const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+    let d; try { d = x.getImageData(0, 0, W0, H0).data; } catch (e) { return SPC[p] = []; }
+    const top = new Float32Array(W0); for (let xx = 0; xx < W0; xx++) { let t = H0; for (let yy = 0; yy < H0; yy++) if (d[(yy * W0 + xx) * 4 + 3] > 40) { t = yy; break; } top[xx] = t; }
+    const sm = new Float32Array(W0); for (let xx = 0; xx < W0; xx++) { let s = 0, n = 0; for (let k = -4; k <= 4; k++) { const q = xx + k; if (q >= 0 && q < W0) { s += top[q]; n++; } } sm[xx] = s / n; }
+    const R = Math.max(8, Math.round(W0 * .016)), v = []; for (let xx = R; xx < W0 - R; xx++) { let mx = -1, mn = 1e9; for (let k = -R; k <= R; k++) { const q = sm[xx + k]; if (q > mx) mx = q; if (q < mn) mn = q; } let mn3 = 1e9; for (let k = -R * 3; k <= R * 3; k++) { const q = xx + k; if (q >= 0 && q < W0 && sm[q] < mn3) mn3 = sm[q]; } if (sm[xx] >= mx && sm[xx] - mn3 > H0 * .1 && (!v.length || xx - v[v.length - 1] > R)) v.push(xx); }
+    const cells = []; for (let i = 0; i + 1 < v.length; i++) if (v[i + 1] - v[i] >= W0 * .04) cells.push([v[i], v[i + 1]]);
+    return SPC[p] = cells.length >= 3 ? { cells, H0 } : [];
+  }
+  function spikeRun(c, x, y, n) {
+    const p = 'tiles/spike_w' + wd() + '.webp', im = g(p); if (!im) { rebuildNeed = true; return false; } const sc = spikeCells(p); if (!sc || !sc.cells) return false;
+    const cells = sc.cells, H0 = sc.H0, avg = cells.reduce((s, q) => s + q[1] - q[0], 0) / cells.length, m = Math.max(2, Math.round(n / (avg * (.4 / avg)))), seq = []; let acc = 0, i = (x * 7 + y * 3) % cells.length;
+    for (let k = 0; k < m; k++) { const q = cells[i % cells.length]; seq.push(q); acc += q[1] - q[0]; i++; }
+    const f = n / acc; let dx = x; for (const q of seq) { const w = (q[1] - q[0]) * f, h = Math.min(1.12, H0 * f); c.drawImage(im, q[0], 0, q[1] - q[0], H0, dx, y + 1 - h, w, h); dx += w; } return true;
+  }
   // rebuild the pre-rendered wall layer once the wall sheet finishes loading
   let rebuildNeed = false, rebuildKey = '';
   function tick() { if (!rebuildNeed) return; const p = 'tiles/wall_w' + wd() + '.webp'; if (g(p) && rebuildKey !== p + tcPPT) { rebuildKey = p + tcPPT; rebuildNeed = false; try { buildCache(); } catch (e) { } } }
@@ -64,21 +90,21 @@ const SK = (() => {
   }
   function dm(c, x, y) { const sh = scaled('tiles/dm.webp', Math.ceil(T), Math.ceil(T)); if (!sh) return false; c.drawImage(sh, x - .004, y - .004, 1.008, 1.008); return true; }
   function crumble(c, x, y) {
-    const im = g('tiles/crumble_w' + wd() + '.webp'); if (!im) return false; const k = crumbs.find(q => q.x === x && q.y === y), st = !k || !k.s ? 0 : (k.t > .2 ? 1 : 2), cw = im.width / 3;
-    const sh = st === 1 ? Math.sin(nowS() * 70) * .02 : 0; c.drawImage(im, st * cw, 0, cw, im.height, x + sh - .04, y - .02 + (st === 2 ? (.2 - Math.max(0, k.t)) * 1.5 : 0), 1.08, .56); return true;
+    const pth = 'tiles/crumble_w' + wd() + '.webp', im = g(pth); if (!im) return false; const k = crumbs.find(q => q.x === x && q.y === y), st = !k || !k.s ? 0 : (k.t > .2 ? 1 : 2), cw = im.width / 3, bb = bbox(pth, 0, 3) || { l: 0, r: 1, t: 0, b: 1 };
+    const w = 1.22 / (bb.r - bb.l), h = w * im.height / cw, sh = st === 1 ? Math.sin(nowS() * 70) * .02 : 0; c.drawImage(im, st * cw, 0, cw, im.height, x + .5 - w * (bb.l + bb.r) / 2 + sh, y - h * bb.t + (st === 2 ? (.2 - Math.max(0, k.t)) * 1.5 : 0), w, h); return true;
   }
   function spring(c, x, y, cp) {
-    const im = g('tiles/bounce.webp'); if (!im) return false; const ext = cp < -.04, cw = im.width / 2, s = 1.5, w = s, h = s * im.height / cw;
-    c.drawImage(im, (ext ? 1 : 0) * cw, 0, cw, im.height, x + .5 - w / 2, y + 1.0 - h + (ext ? 0 : cp * .5), w, h); return true;
+    const pth = 'tiles/bounce.webp', im = g(pth); if (!im) return false; const ext = cp < -.04, cw = im.width / 2, b0 = bbox(pth, 0, 2) || { l: 0, r: 1, t: 0, b: 1 }, b1 = bbox(pth, 1, 2) || b0, w = 1.3 / (b0.r - b0.l), h = 1 / (b0.b - b0.t), bb = ext ? b1 : b0;
+    c.drawImage(im, (ext ? 1 : 0) * cw, 0, cw, im.height, x + .5 - w * (bb.l + bb.r) / 2, y + 1 - h * bb.b + (ext ? 0 : Math.max(0, cp) * .5), w, h); return true;
   }
   function checkpoint(c, x, y, on, t) {
     const im = g('tiles/checkpoint.webp'); if (!im) return false; const cw = im.width / 2, s = 1.5 + (on ? Math.sin(t * 3) * .05 : 0);
     c.save(); c.translate(x + .5, y + .5); c.rotate(t * (on ? .5 : .15)); c.drawImage(im, (on ? 1 : 0) * cw, 0, cw, im.height, -s / 2, -s / 2, s, s * im.height / cw); c.restore(); return true;
   }
   function goal(c, gl, t) {
-    const im = g('tiles/goal.webp'); if (!im) return false; const open = !(boss && !boss.gone && !boss.dead && isBossLv()), cw = im.width / 2, w = 1.5 + Math.sin(t * 2.2) * .03, h = w * im.height / cw;
-    c.save(); c.translate(gl.x + .5, gl.y + 1); if (open) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = .35 + Math.sin(t * 3) * .1; c.drawImage(im, cw, 0, cw, im.height, -w * .6, -h * 1.1, w * 1.2, h * 1.2); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
-    c.drawImage(im, (open ? 1 : 0) * cw, 0, cw, im.height, -w / 2, -h + .05, w, h); c.restore(); return true;
+    const pth = 'tiles/goal.webp', im = g(pth); if (!im) return false; const open = !(boss && !boss.gone && !boss.dead && isBossLv()), cw = im.width / 2, bb = bbox(pth, open ? 1 : 0, 2) || { l: 0, r: 1, t: 0, b: 1 }, w = 1.35 / (bb.r - bb.l), h = w * im.height / cw, ox = -w * (bb.l + bb.r) / 2, oy = 1 - h * bb.b - 1; // feet of the frame exactly on the floor line
+    c.save(); c.translate(gl.x + .5, gl.y + 1); if (open) { const gs = 1.18, cy = -h + h * (bb.t + bb.b) / 2; c.globalCompositeOperation = 'lighter'; c.globalAlpha = .3 + Math.sin(t * 3) * .1; c.drawImage(im, cw, 0, cw, im.height, ox * gs, cy - h * gs / 2, w * gs, h * gs); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
+    c.drawImage(im, (open ? 1 : 0) * cw, 0, cw, im.height, ox, oy, w, h); c.restore(); return true;
   }
   function lift(c, x, y, t) { const im = g('tiles/lift.webp'); if (!im) return false; const f = Math.floor(t * 10) & 3, ch = im.height / 4; c.save(); c.globalAlpha = .7; c.drawImage(im, 0, f * ch, im.width, ch, x + .1, y, .8, 1); c.restore(); return true; }
 
@@ -131,11 +157,11 @@ const SK = (() => {
 
   // ---------- effects ----------
   const FXL = [];
-  const FXD = { pop: ['fx/enemy_pop.webp', 2.2, .5], bounce: ['fx/bounce.webp', 2.6, .6], cp: ['fx/checkpoint_fx.webp', 3.2, .9], star: ['fx/star_burst.webp', 2.4, .6], bite: ['fx/minihole_bite.webp', 2.4, .6], recharge: ['fx/recharge.webp', 2.6, .7], boom: ['fx/death_crack.webp', 2.4, .6] };
-  function fxAdd(k, x, y, sc) { const d = FXD[k]; if (!d || FXL.length > 24) return; FXL.push({ k, x, y, s: (sc || 1) * d[1], t0: nowS(), dur: d[2] }); }
+  const FXD = { pop: ['fx/enemy_pop.webp', 2.2, .5], bounce: ['fx/bounce.webp', 1.9, .5, .74], cp: ['fx/checkpoint_fx.webp', 3.2, .9], star: ['fx/star_burst.webp', 2.4, .6], bite: ['fx/minihole_bite.webp', 2.4, .6], recharge: ['fx/recharge.webp', 2.6, .7], boom: ['fx/death_crack.webp', 2.4, .6] };
+  function fxAdd(k, x, y, sc) { const d = FXD[k]; if (!d || FXL.length > 24) return; FXL.push({ k, x, y, s: (sc || 1) * d[1], t0: nowS(), dur: d[2], an: d[3] }); }
   function fxDraw(c) {
     const now = nowS(); for (let i = FXL.length - 1; i >= 0; i--) { const q = FXL[i], k = (now - q.t0) / q.dur; if (k >= 1) { FXL.splice(i, 1); continue; } const d = FXD[q.k], im = g(d[0]); if (!im) continue; const n = q.k === 'boom' ? 2 : 4, cw = im.width / n, ch = im.height / n, f = Math.min(n * n - 1, Math.floor(k * n * n));
-      c.save(); c.globalCompositeOperation = 'lighter'; c.drawImage(im, (f % n) * cw, ((f / n) | 0) * ch, cw, ch, q.x - q.s / 2, q.y - q.s / 2, q.s, q.s); c.restore(); }
+      c.save(); c.globalCompositeOperation = 'lighter'; c.drawImage(im, (f % n) * cw, ((f / n) | 0) * ch, cw, ch, q.x - q.s / 2, q.an != null ? q.y - q.s * q.an : q.y - q.s / 2, q.s, q.s); c.restore(); }
   }
 
   // ---------- Void abilities overlays ----------
@@ -152,5 +178,5 @@ const SK = (() => {
   function plate(p, x, y, w, h) { const im = g(p); if (!im) return false; const a = im.width / im.height; let dw = w, dh = w / a; if (dh > h) { dh = h; dw = h * a; } ctx.drawImage(im, x, y + (h - dh) / 2, dw, dh); return true; }
   function badge(id, on, x, y, s) { const im = g('badges/' + id + (on ? '' : '_l') + '.webp') || (!on ? null : null); if (!im) return false; ctx.drawImage(im, x - s / 2, y - s / 2, s, s); return true; }
   function star(on, x, y, s) { const im = g('ui/star_' + (on ? 'filled' : 'empty') + '.webp'); if (!im) return false; ctx.drawImage(im, x - s / 2, y - s / 2, s, s); return true; }
-  return { tick, bg, overlayFog, menuBg, wall, spike, dm, crumble, spring, checkpoint, goal, lift, saw, comet, boss: boss_, emblem, bossTitle, hz: hz_, fxAdd, fxDraw, shield, timefx, plate, badge, star };
+  return { spikeRun, tick, bg, overlayFog, menuBg, wall, spike, dm, crumble, spring, checkpoint, goal, lift, saw, comet, boss: boss_, emblem, bossTitle, hz: hz_, fxAdd, fxDraw, shield, timefx, plate, badge, star };
 })();

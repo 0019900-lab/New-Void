@@ -305,7 +305,7 @@ function update(dt) {
   // world interaction: bounce pads, crumbling floor, checkpoints, dust pulled by gravity
   if (p.on) {
     const bx = Math.floor(p.x + .4), by = Math.floor(p.y + p.h + .1), t = G[by] && G[by][bx];
-    if (t == 'b') { bnc[bx + ',' + by] = performance.now(); bncEv.push([bx, by]); SK.fxAdd('bounce', bx + .5, by + .85, .8); p.vy = -25.5; p.on = false; squash(.6, 1.4); burst(p.x + .4, p.y + .8, 10, '#5ee7ff', 5); tip('bounce'); sfx('bounce'); }
+    if (t == 'b') { bnc[bx + ',' + by] = performance.now(); bncEv.push([bx, by]); SK.fxAdd('bounce', bx + .5, by + .06, 1); p.vy = -25.5; p.on = false; squash(.6, 1.4); tip('bounce'); sfx('bounce'); }
     if (t == 'c') { const k = crumbs.find(q => q.x == bx && q.y == by); if (k && !k.s) { k.s = 1; k.t = .4; tip('crumble'); } }
   }
   for (const k of crumbs) {
@@ -463,7 +463,7 @@ function drawSpike(c, x, y) { c.beginPath(); c.moveTo(x + .1, y + 1); c.lineTo(x
 function buildCache() {
   if (!G) return; tcPPT = Math.max(16, Math.min(48, Math.ceil(T * DPR), Math.floor(15000 / W), Math.floor(15000 / H)));
   tcache = document.createElement('canvas'); tcache.width = W * tcPPT; tcache.height = H * tcPPT; const c = tcache.getContext('2d'); c.scale(tcPPT, tcPPT);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const ch = G[y][x]; if (ch == '#') { if (!SK.wall(c, x, y, G, W, H)) drawWall(c, x, y); } else if (ch == '^') { if (!SK.spike(c, x, y)) drawSpike(c, x, y); } }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const ch = G[y][x]; if (ch == '#') { if (!SK.wall(c, x, y, G, W, H)) drawWall(c, x, y); } else if (ch == '^') { if (x > 0 && G[y][x - 1] == '^') continue; let n = 1; while (x + n < W && G[y][x + n] == '^') n++; if (!SK.spikeRun(c, x, y, n)) for (let k = 0; k < n; k++) if (!SK.spike(c, x + k, y)) drawSpike(c, x + k, y); } }
 }
 let mseed = null; // thrown seed of the mini black hole
 function openMH() { // Void spits a dark seed from his own body; it flies in an arc and opens the hole where it lands / hits something
