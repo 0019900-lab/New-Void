@@ -8,7 +8,7 @@ function wrap(t, mw) { const l = []; let c = ''; for (const x of t.split(' ')) {
 
 // ---------- Void's comments ----------
 // ---------- Options / stats / sound / voice ----------
-const opts = Object.assign({ snd: 1, vib: 1, talk: 0, perf: 0, tk: 1, bs: 1 }, (() => { try { return JSON.parse(localStorage.getItem('void_opts') || '{}'); } catch (e) { return {}; } })());
+const opts = Object.assign({ snd: 1, vib: 1, talk: 0, perf: 0, tk: 1, bs: 1, hard: 0 }, (() => { try { return JSON.parse(localStorage.getItem('void_opts') || '{}'); } catch (e) { return {}; } })());
 const saveOpts = () => { try { localStorage.setItem('void_opts', JSON.stringify(opts)); } catch (e) { } };
 const vib = p => { if (opts.vib && navigator.vibrate) navigator.vibrate(p); };
 let stats = { kills: 0, pokes: 0, ab: {} }, ach = {}, AC = null, pd = {}; // pd = deaths in the current (unfinished) run of each level, kept across exits/re-entries

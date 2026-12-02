@@ -395,3 +395,19 @@
 - Crumble tile: 1.22 tile wide, top-aligned.
 - New helper SK bbox(p, cell, n) = alpha bounds of a sheet cell -> use it to anchor any new sprite.
 - NOT done yet (pass 2): world-3 autotile wall look, tower background (portrait art on wide screen), comic cards bleeding into the tower background.
+
+## v42 - engine fixes (Dev Guide section 9)
+- `SK` renamed to `SKIN` everywhere (the name clashed with the spark array that used to be `SK` in ui.js -> black screen).
+- Backgrounds: NO mirroring any more. `seamless()` cross-dissolves the tail into the head, so every layer (and the tower shaft, full width) repeats without a seam.
+- Fog is now a background layer (inside `SKIN.bg`), nothing translucent is drawn over gameplay.
+- One sheet player: `cell(c, path, frame, x, y, w, h, flip)` + `GRID` table; saw, comet, shield, time, boss, fx all use it.
+- Contrast: thin lilac outline around Void (`OUTL` in anim.js, `OUTL.on=false` to disable) + a thin top light on every exposed platform edge (per-world colour).
+- Per-world preload (`preload()` in skin.js) and lowfx caps (fx list 8, fog off, outline off).
+- Not done yet: boss phase state machine + new boss mechanics, sound system, voice-line edits.
+
+## v43 - Boss 1 rebuilt ("الحكم"), boss1.js
+- Damage is earned: only the GOLD orb of a volley can be reflected (red orbs: dodge, or dash through); dash / mini-hole hurt him only inside a vulnerability window (gold ring, crown lowers). After a hit: 1.6s grace and the field is cleared.
+- Phase 1: guilty floor zones (telegraphed) + volleys. Phase 2: falling chandeliers leave bounce pads (9s) that reach the lowered crown. Phase 3: floor collapses to a central platform, zone waves, shorter windows.
+- Normal / Hard: new settings row "صعوبة الزعماء" (opts.hard). Hard = rule layer (3 zones, shorter warnings, 6-tile platform, faster gold orb, shorter window), NOT more HP.
+- Tunables: `CFG()` and `SEQ` at the top of boss1.js. Hooks in game.js: hurtBoss(src,o), updEnemies (B1.update), bad-orb handling, retry reset.
+- Boss 2 and 3 still use the old pattern (next).
