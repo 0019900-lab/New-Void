@@ -74,7 +74,7 @@ const PW = { spikes: 10, pit: 10, stairs: 12, field: 10, dashgap: 13, crumble: 1
 // Variants: a piece that repeats inside one level is drawn with a different shape each time (same designed solution, so PNEED is unchanged). VAR = how many shapes a piece has.
 const VAR = { spikes: 3, pit: 2, stairs: 3, field: 2, dashgap: 2, crumble: 2, wall: 2, terrace: 2, lowroof: 2, laserhall: 2, currentrun: 2, counterflow: 2, laserblink: 2, skybridge: 2, lasergauntlet: 2, rooftop: 2, blinkwall: 3, blinkmaze: 3, well: 3, well2: 3, well3: 3 };
 // Anti-repetition: a piece that would repeat inside a level is swapped for an unused 'sibling' of the same kind (same required ability), so a level keeps meeting new things.
-const GRP = [['spikes', 'pit', 'stairs', 'field', 'hopstones', 'lowceil'], ['crumble', 'wall', 'bounce', 'bridge', 'pillars'], ['dashgap', 'dashchain', 'dashtower'], ['patrol', 'guard', 'starpair', 'cometzone', 'gauntlet', 'skirmish', 'duelguard'], ['sawrun', 'sawrun2', 'sawrun3'], ['shieldwalk', 'shieldwalk2', 'shieldwalk3'], ['blinkwall', 'blinkpit', 'blinkmaze', 'blinkdouble'], ['well', 'well2', 'well3']], GOF = {}; GRP.forEach(g => g.forEach(k => GOF[k] = g));
+const GRP = [['spikes', 'pit', 'stairs', 'field', 'hopstones', 'lowceil'], ['crumble', 'wall', 'bounce', 'bridge', 'pillars'], ['dashgap', 'dashchain', 'dashtower'], ['patrol', 'guard', 'starpair', 'cometzone', 'gauntlet', 'skirmish', 'duelguard'], ['sawrun', 'sawrun2', 'sawrun3'], ['shieldwalk', 'shieldwalk2', 'shieldwalk3'], ['blinkwall', 'blinkpit', 'blinkmaze', 'blinkdouble'], ['well', 'well2', 'well3'], ['echogate', 'echorun']], GOF = {}; GRP.forEach(g => g.forEach(k => GOF[k] = g));
 const MIRROR = ['well', 'well2', 'well3']; // symmetric pieces: every other copy is flipped left-right
 function diversify(seq) {
   const used = {}, hist = [], out = [];
@@ -104,22 +104,23 @@ function tower(name, n1, n2, n3, par, s1 = '', s2 = '') { // n1 ledge floors, n2
 const PNEED = { dashgap: ['dash', 'فجوات واسعة'], dashchain: ['dash', 'سلسلة فجوات'], patrol: ['dash', 'أعداء'], guard: ['dash', 'حرّاس'], starpair: ['dash', 'أعداء'], cometzone: ['dash', 'مذنّبات'], gauntlet: ['dash', 'أعداء'], gauntlet2: ['dash', 'أعداء'], sawrun2: ['time', 'مناشير'], shieldwalk: ['shield', 'ممر أشواك بسقف'], sawrun: ['time', 'مناشير'], blinkwall: ['blink', 'جدار سميك'], blinkmaze: ['blink', 'جدران متاهة'], blinkpit: ['blink', 'حفرة عريضة'], skirmish: ['dash', 'أعداء'], duelguard: ['dash', 'أعداء'], dashtower: ['dash', 'فجوات واسعة'], sawrun3: ['time', 'مناشير'], shieldwalk2: ['shield', 'ممر أشواك بسقف'], shieldwalk3: ['shield', 'ممر أشواك بسقف'], blinkdouble: ['blink', 'جدران متتالية'], counterflow: ['dash', 'تيار عكسي + أعداء'], laserblink: ['blink', 'جدار + ليزر'], skybridge: ['time', 'مناشير فوق حفرة'] };
 // strict: every pattern has ONE designed solution among the 4 core actives. A level's need = union of them (must be <= 3, checked by auditLevels in ui.js). Passives are never required.
 const needOf = seq => { const o = {}; for (const k of seq) { const g = PNEED[k]; if (!g) continue; const l = o[g[0]] = o[g[0]] || []; if (!l.includes(g[1])) l.push(g[1]); } return o; };
+Object.assign(PAT, PZ.PAT); Object.assign(PW, PZ.PW); Object.assign(VAR, PZ.VAR); Object.assign(PNEED, PZ.PNEED); // echo gates + time doors (puzzle.js)
 const LEVELS = [
   runway('أول خطوة', ['spikes', 'pit', 'cp', 'stairs', 'spikes', 'cp', 'bounce', 'wall', 'cp', 'field', 'pit'], 45),
   tower('التسلّق', 10, 10, 7, 100),
   runway('عبور الفراغ', ['spikes', 'dashgap', 'cp', 'wall', 'crumble', 'dashgap', 'stairs', 'cp', 'bounce', 'field', 'wall', 'cp', 'dashchain', 'crumble', 'dashgap', 'field'], 120),
   runway('حرّاس المجلس', ['patrol', 'cp', 'guard', 'dashgap', 'cp', 'cometzone', 'starpair', 'cp', 'gauntlet', 'bounce', 'cp', 'cometzone', 'guard', 'dashchain', 'cp', 'gauntlet', 'starpair'], 150),
-  runway('قلب المجلس', ['shieldwalk', 'cp', 'gauntlet', 'cometzone', 'cp', 'guard', 'shieldwalk', 'cp', 'starpair', 'dashchain', 'cp', 'gauntlet', 'cometzone', 'shieldwalk', 'cp', 'guard', 'starpair', 'crumble', 'gauntlet'], 220),
+  runway('قلب المجلس', ['shieldwalk', 'cp', 'gauntlet', 'cometzone', 'cp', 'guard', 'shieldwalk', 'cp', 'starpair', 'dashchain', 'cp', 'gauntlet', 'cometzone', 'shieldwalk', 'cp', 'guard', 'starpair', 'echogate', 'gauntlet'], 220),
   { n: 'رئيس المجلس', w: 32, h: 12, par: 90, r: [[1, 10, 30, 1, '#'], [5, 7, 4, 1, '#'], [23, 7, 4, 1, '#'], [14, 5, 4, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'Z'], [16, 3, 1, 1, 'X']] },
-  runway('ساعة الكون', ['sawrun', 'cp', 'spikes', 'stairs', 'cp', 'guard', 'sawrun', 'cp', 'cometzone', 'dashchain', 'cp', 'sawrun', 'gauntlet'], 200),
+  runway('ساعة الكون', ['sawrun', 'cp', 'spikes', 'stairs', 'cp', 'guard', 'timedoor', 'cp', 'cometzone', 'dashchain', 'cp', 'timedoor', 'gauntlet'], 200),
   tower('برج الساعة', 8, 14, 5, 120, '..L.>^e<', '.L..>.L<..L.>.'),
-  runway('عاصفة الزمن', ['gauntlet', 'sawrun', 'cp', 'bounce', 'shieldwalk', 'cp', 'sawrun', 'cometzone', 'starpair', 'cp', 'dashgap', 'sawrun', 'cp', 'gauntlet', 'guard', 'sawrun', 'shieldwalk'], 260),
+  runway('عاصفة الزمن', ['gauntlet', 'sawrun', 'cp', 'bounce', 'shieldwalk', 'cp', 'sawrun', 'cometzone', 'starpair', 'cp', 'dashgap', 'timedoor', 'cp', 'gauntlet', 'guard', 'sawrun', 'shieldwalk'], 260),
   { n: 'ساعي الزمن', w: 32, h: 12, par: 100, r: [[1, 10, 30, 1, '#'], [4, 7, 3, 1, '#'], [25, 7, 3, 1, '#'], [11, 6, 3, 1, '#'], [18, 6, 3, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'V'], [16, 3, 1, 1, 'Y']] },
-  runway('ثقب الدودة', ['blinkwall', 'cp', 'laserhall', 'currentrun', 'laserblink', 'skybridge', 'breather', 'cp', 'counterflow', 'terrace', 'skylift', 'blinkpit', 'lasergauntlet', 'cp', 'rooftop', 'blinkwall', 'lowroof', 'laserblink', 'currentrun', 'cp', 'skybridge', 'laserhall', 'counterflow', 'blinkpit', 'breather', 'cp', 'lasergauntlet', 'terrace', 'rooftop'], 330),
+  runway('ثقب الدودة', ['blinkwall', 'laserhall', 'cp', 'blinkpit', 'currentrun', 'laserblink', 'cp', 'breather', 'blinkmaze', 'lowroof', 'cp', 'blinkdouble', 'echogate', 'lasergauntlet'], 160),
   tower('برج الصدع', 12, 12, 9, 150, '..>.L^.<Le.>', '.L.<.>L.<.L>'),
-  runway('صدع الأبعاد', ['blinkmaze', 'laserhall', 'cp', 'shieldwalk', 'currentrun', 'skybridge', 'cp', 'laserblink', 'rooftop', 'lasergauntlet', 'breather', 'cp', 'shieldwalk2', 'terrace', 'skylift', 'lowroof', 'blinkwall', 'cp', 'sawrun', 'laserblink', 'currentrun', 'cp', 'skybridge', 'blinkmaze', 'lasergauntlet', 'cp', 'laserhall', 'shieldwalk3', 'rooftop', 'cp', 'blinkdouble', 'sawrun2', 'laserblink'], 460),
-  runway('بئر الجاذبية', ['well', 'laserhall', 'cp', 'counterflow', 'well2', 'terrace', 'skylift', 'cp', 'guard', 'lowroof', 'well3', 'lasergauntlet', 'breather', 'cp', 'shieldwalk', 'well', 'currentrun', 'cp', 'sawrun2', 'well2', 'rooftop', 'cp', 'skybridge', 'well3', 'counterflow', 'cp', 'duelguard', 'well', 'laserhall', 'cp', 'shieldwalk2', 'well2', 'lasergauntlet'], 460),
-  runway('مدار الانهيار', ['well3', 'counterflow', 'cp', 'laserblink', 'well', 'rooftop', 'cp', 'shieldwalk', 'well2', 'lowroof', 'lasergauntlet', 'cp', 'terrace', 'skylift', 'well3', 'laserhall', 'cp', 'blinkdouble', 'well', 'counterflow', 'breather', 'cp', 'shieldwalk3', 'well2', 'currentrun', 'cp', 'laserblink', 'well3', 'rooftop', 'cp', 'lasergauntlet', 'well', 'blinkmaze', 'cp', 'counterflow', 'laserhall', 'shieldwalk2', 'well2'], 520),
+  runway('صدع الأبعاد', ['timedoor', 'laserhall', 'cp', 'echorun', 'skylift', 'skybridge', 'cp', 'breather', 'blinkwall', 'terrace', 'cp', 'timedoor', 'lasergauntlet', 'blinkdouble', 'rooftop'], 190),
+  runway('بئر الجاذبية', ['well', 'laserhall', 'cp', 'well2', 'terrace', 'skylift', 'cp', 'echogate', 'well3', 'breather', 'cp', 'guard', 'well', 'rooftop', 'cp', 'duelguard', 'well2', 'lasergauntlet'], 210),
+  runway('مدار الانهيار', ['well3', 'counterflow', 'cp', 'laserblink', 'echorun', 'rooftop', 'cp', 'well2', 'lowroof', 'timedoor', 'cp', 'blinkdouble', 'well', 'skylift', 'cp', 'lasergauntlet', 'breather', 'well3'], 220),
   { n: 'حارس الثقوب', w: 36, h: 12, par: 120, r: [[1, 10, 34, 1, '#'], [5, 7, 4, 1, '#'], [27, 7, 4, 1, '#'], [12, 6, 4, 1, '#'], [20, 6, 4, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'N'], [18, 3, 1, 1, 'A']] },
 ];
 
@@ -148,7 +149,7 @@ function delSlot(n) { let l = readSlots().filter(x => x != n); if (!l.length) l 
 const sprite = new Image(); sprite.src = 'void.png';
 
 function load(i) {
-  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); buildFlow(L); wcur = []; wroute = []; repW = null; repK = -1; bncEv.length = 0; lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; mh = null; mseed = null; mhCD = 0; goal = { x: -99, y: -99 };
+  lvl = i; EQ = eqFor(i); if (ready) setScr('game'); else scr = 'game'; started = true; resumeT = 0; attempts = []; route = []; cur = []; echo = null; const L = LEVELS[i]; W = L.w; H = L.h; G = box(W, H, L.r); buildFlow(L); wcur = []; wroute = []; repW = null; repK = -1; bncEv.length = 0; lvlDeaths = pd[i] || 0; runT = 0; state = 'play'; parts.length = 0; trail.length = 0; crumbs.length = 0; lit.clear(); idle = 0; hints.length = 0; cracks.length = 0; en.length = 0; orbs.length = 0; hz.length = 0; wells.length = 0; boss = null; mh = null; PZ.reset(); mseed = null; mhCD = 0; goal = { x: -99, y: -99 };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = G[y][x];
     if (ch == '>' || ch == '<' || ch == 'U') G[y][x] = '.';
@@ -165,7 +166,7 @@ function load(i) {
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
   jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; pa.sp0 = performance.now() / 1000; dashT = 0; canDash = true; dj = false; gCD = 0; pCD = 0; iCD = 0; slowT = 0;
-  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; mh = null; mseed = null; mhCD = 0; hz.length = 0; if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; if (boss.k == 'X') B1.reset(boss); } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
+  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; mh = null; mseed = null; mhCD = 0; hz.length = 0; PZ.restart(); if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; if (boss.k == 'X') B1.reset(boss); } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
   orbs.length = 0; for (const e of en) { if (e.dead && e.dAt >= lit.size) e.dead = false; e.x = e.hx; e.y = e.hy; e.st = 0; e.tm = 0; e.cd = 1.2; e.dir = -1; if (e.t == 'q') { e.ph = Math.PI; e.y = e.hy - 5; } }
 }
 
@@ -203,7 +204,7 @@ const kbAx = () => ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft |
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- Physics ----------
-const S = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || '#bcg'.includes(G[y][x]); };
+const S = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || '#bcg'.includes(G[y][x]) || ((G[y][x] == 'F' || G[y][x] == 'Q') && !PZ.open(G[y][x], x, y)); };
 const Sw = (x, y) => S(x, y) && !(G[Math.floor(y)] && G[Math.floor(y)][Math.floor(x)] == 'g');
 const approach = (v, t, d) => v < t ? Math.min(v + d, t) : Math.max(v - d, t);
 function burst(x, y, n, col, sp) { n = Math.max(2, Math.round(n * .6)); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = (.3 + Math.random()) * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .5 + Math.random() * .5, c: col, s: .035 + Math.random() * .065 }); } }
@@ -321,7 +322,7 @@ function update(dt) {
     if (r2 < 30) { d.vx += dx / r2 * 12 * dt; d.vy += dy / r2 * 12 * dt; } d.vx *= .98; d.vy *= .98; d.x += d.vx * dt; d.y += d.vy * dt;
     if (r2 < .6) { d.x = Math.random() * W; d.y = Math.random() * H; d.vx = d.vy = 0; }
   }
-  passives(); updEnemies(timeT > 0 ? dt * .35 : slowT > 0 ? dt * .4 : dt);
+  PZ.update(dt); passives(); updEnemies(timeT > 0 ? dt * .35 : slowT > 0 ? dt * .4 : dt);
   curHint = hints.find(h => (h.d || 0) >= 3 && Math.abs(p.x - h.x) < 6 && Math.abs(p.y - h.y) < 6) || null;
   idle = (ax || inp.jump || !p.on) ? 0 : idle + dt;
   if (echo) { // event-driven: Void's clone waits until its line has fully finished (and nobody else is talking) before leaving
@@ -365,6 +366,7 @@ function render() {
     { const fc = F && F[y] && F[y][x]; if (fc) flowDraw(fc, x, y); }
     const c = G[y][x]; if (c == '.' || c == '#' || c == '^') continue;
     if (c == '>' || c == '<') { const d = c == '>' ? 1 : -1; ctx.fillStyle = 'rgba(94,231,255,.09)'; ctx.fillRect(x, y, 1, 1); ctx.strokeStyle = 'rgba(190,245,255,.65)'; ctx.lineWidth = .07; const o = ((time * 1.4 * d + x * .37 + y * .21) % 1 + 1) % 1; ctx.beginPath(); ctx.moveTo(x + .3 + o * .4 - d * .1, y + .3); ctx.lineTo(x + .3 + o * .4 + d * .12, y + .5); ctx.lineTo(x + .3 + o * .4 - d * .1, y + .7); ctx.stroke(); }
+    else if (c == 'P' || c == 'F' || c == 'Q') PZ.drawTile(ctx, c, x, y, time);
     else if (c == 'U' && SKIN.lift(ctx, x, y, time)) { }
     else if (c == 'U') { ctx.fillStyle = 'rgba(94,231,255,.1)'; ctx.fillRect(x, y, 1, 1); ctx.fillStyle = 'rgba(190,245,255,.6)'; const o = (time * 2 + y * .37 + x * .21) % 1; ctx.fillRect(x + .45, y + 1 - o, .1, .25);
     } else if (c == 'g' && SKIN.dm(ctx, x, y)) {
@@ -391,6 +393,7 @@ function render() {
   for (const w of wells) { if (w.x < cam.x - 5 || w.x > cam.x + vw + 5) continue; ctx.save(); ctx.translate(w.x, w.y); if (!lowfx) { const g = ctx.createRadialGradient(0, 0, .2, 0, 0, 4); g.addColorStop(0, 'rgba(120,60,255,.3)'); g.addColorStop(1, 'rgba(120,60,255,0)'); ctx.fillStyle = g; ctx.fillRect(-4, -4, 8, 8); } ctx.strokeStyle = 'rgba(190,150,255,.4)'; ctx.lineWidth = .04; for (let k = 0; k < 3; k++) { const ph = (time * .7 + k / 3) % 1, r = 4 - ph * 3.4; ctx.globalAlpha = Math.min(1, ph * 3) * (1 - ph) * .9; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke(); } ctx.globalAlpha = 1; ctx.rotate(time * 2); ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, 0, .42, 0, 6.283); ctx.fill(); ctx.strokeStyle = '#b79cff'; ctx.lineWidth = .08; ctx.beginPath(); ctx.arc(0, 0, .5, 0, 4.2); ctx.stroke(); ctx.strokeStyle = '#5ee7ff'; ctx.beginPath(); ctx.arc(0, 0, .62, 3, 5.6); ctx.stroke(); ctx.restore(); }
   drawEnemies();
   if (boss && boss.k == 'X') B1.draw(ctx);
+  PZ.drawEcho(ctx);
   // trail + player
   if (trail.length) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#b79cff'; for (const t of trail) { ctx.globalAlpha = Math.min(1, t.a) * .5; glint(ctx, t.x + .4, t.y + .45, .05 + t.a * .05); } ctx.restore(); }
   drawDashBeam();

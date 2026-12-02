@@ -411,3 +411,14 @@
 - Normal / Hard: new settings row "صعوبة الزعماء" (opts.hard). Hard = rule layer (3 zones, shorter warnings, 6-tile platform, faster gold orb, shorter window), NOT more HP.
 - Tunables: `CFG()` and `SEQ` at the top of boss1.js. Hooks in game.js: hurtBoss(src,o), updEnemies (B1.update), bad-orb handling, retry reset.
 - Boss 2 and 3 still use the old pattern (next).
+
+## v44 - echo gates + time doors (puzzle.js)
+- New tiles: 'P' echo rune, 'F' echo gate, 'Q' time door. Stand on a rune 0.55s -> an echo holds all gates open for 8.5s (6s on Hard). A time door is solid unless the time ability is active (+0.55s grace). Neither ever crushes Void.
+- New segments: echogate, echorun (echo), timedoor (needs 'time'). First copy in a level is the gentlest variant.
+- Levels: 5 (قلب المجلس) intro echo; 7 (ساعة الكون) + 9 (عاصفة الزمن) time doors instead of two sawruns; 13/14/15 get one echo segment each (replacing a terrace/lowroof).
+- puzzle.js must load BEFORE game.js (it merges PAT/PW/VAR/PNEED right before LEVELS is built).
+- Tunables: LIFE() and PAT in puzzle.js. Procedural art for now (no new image assets needed).
+
+## v45 - world 3 reworked
+- The 4 long mixed-bag levels (29-40 segments, same pieces repeated across levels) became curated 14-18 segment levels with one personality each: 10 blink + lasers, 13 (rift) time doors + echo + blink, 14 wells + dash guards + echo, 15 final remix (dash/blink/time + echo + time door). Needs checked: <=3 core actives, none locked.
+- Par times rescaled (160/190/210/220).
