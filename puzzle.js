@@ -5,7 +5,7 @@
    Loaded BEFORE game.js: the segment tables below are merged into PAT / PW / VAR / PNEED / GRP right before LEVELS is built. */
 const PZ = (() => {
   const hard = () => (typeof opts !== 'undefined' && opts.hard ? 1 : 0), LIFE = () => hard() ? 6 : 8.5;
-  let runes = [], echoes = [], tdG = 0, said = false, charge = {};
+  let runes = [], echoes = [], tdG = 0, said = false, charge = {}, doors = [], ins = new Set(), tipD = {};
   try { said = localStorage.getItem('void_pz') === '1'; } catch (e) { }
   const key = (x, y) => x + ',' + y;
   const gameP = () => (typeof P !== 'undefined' ? P : null);
@@ -16,8 +16,8 @@ const PZ = (() => {
       ? [[x + 1, 9, 1, 1, 'P'], [x + 3, 10, 10, 1, '^'], [x + 4, 8, 1, 1, 'c'], [x + 7, 8, 1, 1, 'c'], [x + 10, 8, 1, 1, 'c'], [x + 14, 1, 1, 9, 'F']]
       : [[x + 1, 9, 1, 1, 'P'], [x + 3, 10, 9, 1, '^'], [x + 4, 8, 2, 1, '#'], [x + 8, 8, 2, 1, '#'], [x + 13, 1, 1, 9, 'F']],
     echorun: (x, v) => v == 1
-      ? [[x + 1, 9, 1, 1, 'P'], [x + 3, 10, 14, 1, '^'], [x + 4, 8, 1, 1, 'c'], [x + 7, 7, 1, 1, 'c'], [x + 10, 8, 1, 1, 'c'], [x + 13, 7, 1, 1, 'c'], [x + 17, 1, 1, 9, 'F']]
-      : [[x + 1, 9, 1, 1, 'P'], [x + 3, 10, 13, 1, '^'], [x + 5, 8, 2, 1, '#'], [x + 10, 8, 2, 1, '#'], [x + 16, 1, 1, 9, 'F']],
+      ? [[x + 1, 9, 1, 1, 'P'], [x + 3, 10, 14, 1, '^'], [x + 4, 8, 1, 1, 'c'], [x + 7, 7, 1, 1, 'c'], [x + 10, 8, 1, 1, 'c'], [x + 13, 7, 1, 1, 'c'], [x + 18, 1, 1, 9, 'F']]
+      : [[x + 1, 9, 1, 1, 'P'], [x + 3, 10, 11, 1, '^'], [x + 5, 8, 2, 1, '#'], [x + 9, 8, 2, 1, '#'], [x + 14, 1, 1, 9, 'F']],
     timedoor: (x, v) => v == 1
       ? [[x, 9, 1, 1, 'T'], [x + 3, 9, 1, 1, 'q'], [x + 6, 9, 1, 1, 'q'], [x + 10, 1, 1, 9, 'Q']]
       : v == 2 ? [[x, 9, 1, 1, 'T'], [x + 4, 1, 1, 9, 'Q'], [x + 7, 9, 1, 1, 'q'], [x + 11, 1, 1, 9, 'Q']]
@@ -27,17 +27,19 @@ const PZ = (() => {
 
   // ---------- state ----------
   function reset() { // new level
-    runes = []; echoes = []; tdG = 0; charge = {};
-    if (typeof G === 'undefined' || !G) return; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === 'P') runes.push({ x, y });
+    runes = []; echoes = []; tdG = 0; charge = {}; doors = []; ins = new Set(); tipD = {};
+    if (typeof G === 'undefined' || !G) return; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (G[y][x] === 'P') runes.push({ x, y }); if (G[y][x] === 'F' || G[y][x] === 'Q') doors.push({ x, y, ch: G[y][x] }); }
   }
   function restart() { echoes = []; charge = {}; tdG = 0; } // after a death
   const active = ch => ch === 'Q' ? (typeof timeT !== 'undefined' && timeT > 0) || tdG > 0 : echoes.length > 0;
-  function open(ch, x, y) { // called by S() for every F / Q tile: closed = solid
-    if (active(ch)) return true; const p = gameP(); return !!(p && p.x < x + 1 && p.x + p.w > x && p.y < y + 1 && p.y + p.h > y); // never crush Void
+  function open(ch, x, y) { // called by S() for every F / Q tile: closed = solid. The ONLY exception: Void was already standing inside it when it closed (never crush him).
+    return active(ch) || ins.has(x + ',' + y);
   }
   function update(dt) {
     if (typeof timeT !== 'undefined') tdG = timeT > 0 ? .55 : Math.max(0, tdG - dt);
     const p = gameP(); if (!p || typeof state !== 'undefined' && state !== 'play') return;
+    ins.clear(); for (const d of doors) { if (p.x < d.x + 1 && p.x + p.w > d.x && p.y < d.y + 1 && p.y + p.h > d.y) ins.add(d.x + ',' + d.y); } // tiles Void already overlaps THIS frame
+    for (const d of doors) { const k = d.ch; if (tipD[k] || active(k)) continue; if (Math.abs(p.x + .4 - d.x - .5) < 1.3 && p.y + p.h > d.y && p.y < d.y + 1) { tipD[k] = 1; try { say(k === 'Q' ? 'الباب ده مقفول بالزمن... يفتح بس وقت قدرة الزمن.' : 'البوابة دي بتفتح بصدى! دوّر على الرنين.', 3.4, 1); } catch (er) { } } }
     for (let i = echoes.length - 1; i >= 0; i--) { const e = echoes[i]; e.t -= dt; if (e.t <= 0) { echoes.splice(i, 1); try { sfx('time'); } catch (er) { } } }
     for (const r of runes) {
       const k = key(r.x, r.y), has = echoes.some(e => e.k === k), on = p.on && Math.abs(p.x + p.w / 2 - (r.x + .5)) < .55 && p.y + p.h > r.y + .55 && p.y + p.h < r.y + 1.25;
@@ -68,7 +70,7 @@ const PZ = (() => {
     if (ch === 'Q') {
       c.save();
       if (on) { c.strokeStyle = 'rgba(183,156,255,.28)'; c.lineWidth = .04; c.setLineDash([.1, .12]); c.strokeRect(x + .14, y + .04, .72, .92); c.fillStyle = 'rgba(255,211,107,.5)'; c.fillRect(x + .5 + Math.sin(t * 2 + y) * .2, y + 1 - ((t * .6 + y * .31) % 1), .04, .04); }
-      else { c.fillStyle = '#1d1440'; c.fillRect(x + .1, y, .8, 1); c.strokeStyle = '#c8a24a'; c.lineWidth = .06; c.strokeRect(x + .13, y + .03, .74, .94); c.strokeStyle = 'rgba(183,156,255,.9)'; c.lineWidth = .04; c.beginPath(); c.arc(x + .5, y + .5, .2, 0, 6.283); c.stroke(); const a = t * 1.3 + y; c.beginPath(); c.moveTo(x + .5, y + .5); c.lineTo(x + .5 + Math.cos(a) * .16, y + .5 + Math.sin(a) * .16); c.moveTo(x + .5, y + .5); c.lineTo(x + .5 + Math.cos(a * .2) * .1, y + .5 + Math.sin(a * .2) * .1); c.stroke(); }
+      else { const rdy = typeof timeCD !== 'undefined' && timeCD <= 0; c.fillStyle = '#1d1440'; c.fillRect(x + .1, y, .8, 1); if (rdy) { c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgba(183,156,255,${.12 + .1 * Math.sin(t * 4)})`; c.fillRect(x + .05, y, .9, 1); c.globalCompositeOperation = 'source-over'; } c.strokeStyle = '#c8a24a'; c.lineWidth = .06; c.strokeRect(x + .13, y + .03, .74, .94); c.strokeStyle = 'rgba(183,156,255,.9)'; c.lineWidth = .04; c.beginPath(); c.arc(x + .5, y + .5, .2, 0, 6.283); c.stroke(); const a = t * 1.3 + y; c.beginPath(); c.moveTo(x + .5, y + .5); c.lineTo(x + .5 + Math.cos(a) * .16, y + .5 + Math.sin(a) * .16); c.moveTo(x + .5, y + .5); c.lineTo(x + .5 + Math.cos(a * .2) * .1, y + .5 + Math.sin(a * .2) * .1); c.stroke(); }
       c.restore();
     }
   }

@@ -45,15 +45,17 @@ const B1 = (() => {
   };
 
   function update(b, dt, ph, px, py, cx, cy) {
+    for (let i = orbs.length - 1; i >= 0; i--) if (orbs[i].gone) orbs.splice(i, 1); // clear orbs flagged by onHit (never splice the orb list while the game is looping over it)
     if (!b.j) reset(b); const j = b.j, C = CFG(); j.fy = j.fy || FY();
     if (b.tr > 0) { j.t = -1.3; j.step = 0; b.low = ease(b.low, 0, dt * 3); return; }
     if (j.ph !== ph) { j.ph = ph; j.t = -1.4; j.step = 0; if (ph === 2) talk(b, 'p2', 'الثريات بتقع! كل واحدة بتسيب نطّاطة توصلك للتاج.'); if (ph === 3 && !j.col.length && !j.rm.length) startCollapse(b); }
     j.t += dt; const S = SEQ[ph];
     while (j.step < S.s.length && j.t >= S.s[j.step][0]) { S.s[j.step][1](b, j, C, px, py, cx, cy); j.step++; }
     if (j.t >= S.len) { j.t = 0; j.step = 0; }
-    j.vuln = Math.max(0, j.vuln - dt); b.vuln = j.vuln; b.low = ease(b.low, j.vuln > 0 ? 1 : 0, dt * 4);
+    j.vuln = Math.max(0, j.vuln - dt / (typeof timeT !== 'undefined' && timeT > 0 ? .35 : 1)); // windows count REAL seconds, slow-time can't stretch them b.vuln = j.vuln; b.low = ease(b.low, j.vuln > 0 ? 1 : 0, dt * 4);
     // chandeliers
     const fy = j.fy;
+    if (j.rm.length && state === 'play' && P.y + P.h > fy + 1.2) die(); // fell into the collapsed pit (the bottom edge of the map is solid, so we kill explicitly)
     for (let i = j.ch.length - 1; i >= 0; i--) { const c = j.ch[i];
       if (c.st === 0) { c.t -= dt; if (c.t <= 0) c.st = 1; }
       else if (c.st === 1) { c.y += 24 * dt; if (Math.abs(px - c.x) < .95 && Math.abs(py - c.y) < 1) die(); if (c.y >= fy - .6) { c.st = 2; c.t = .5; shake = Math.max(shake, .35); burst(c.x, fy - .3, 26, '#ffd36b', 9); try { sfx('boom'); } catch (e) { } const tx = Math.round(c.x - .5); if (G[fy - 1] && G[fy - 1][tx] === '.') { G[fy - 1][tx] = 'b'; j.pads.push({ x: tx, y: fy - 1, t: 9 }); } } }
@@ -63,7 +65,7 @@ const B1 = (() => {
     if (j.col.length) { let dirty = false; for (let i = j.col.length - 1; i >= 0; i--) { const c = j.col[i]; c.t -= dt; if (c.t <= 0) { for (let y = fy; y < H; y++) if (G[y][c.x] === '#') { j.rm.push({ x: c.x, y, c: '#' }); G[y][c.x] = '.'; } burst(c.x + .5, fy + .3, 8, '#ff4f6d', 5); dirty = true; j.col.splice(i, 1); } } if (dirty) { buildCache(); shake = Math.max(shake, .12); } }
   }
   function can(b, src, o) { if (!b.j) return false; if (src === 'orb') return !!(o && o.gold); return b.j.vuln > 0; } // dash / mini-hole need the window
-  function onHit(b) { const j = b.j; j.vuln = 0; b.vuln = 0; j.t = -1.3; j.step = 0; for (let i = orbs.length - 1; i >= 0; i--) if (orbs[i].bad) { burst(orbs[i].x, orbs[i].y, 6, '#ff5a5a', 4); orbs.splice(i, 1); } hz.length = 0; j.ch.length = 0; }
+  function onHit(b) { const j = b.j; j.vuln = 0; b.vuln = 0; j.t = -1.3; j.step = 0; for (const o of orbs) if (o.bad) { burst(o.x, o.y, 6, '#ff5a5a', 4); o.gone = true; } hz.length = 0; j.ch.length = 0; }
 
   function draw(c) {
     const b = boss; if (!b || b.k !== 'X' || !b.j) return; const j = b.j, now = performance.now() / 1000;

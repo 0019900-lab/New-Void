@@ -422,3 +422,19 @@
 ## v45 - world 3 reworked
 - The 4 long mixed-bag levels (29-40 segments, same pieces repeated across levels) became curated 14-18 segment levels with one personality each: 10 blink + lasers, 13 (rift) time doors + echo + blink, 14 wells + dash guards + echo, 15 final remix (dash/blink/time + echo + time door). Needs checked: <=3 core actives, none locked.
 - Par times rescaled (160/190/210/220).
+
+## v46 - bosses 2 and 3 (boss23.js) + longer world 3
+- BM = { X: B1, Y: B2, A: B3 }: game.js now calls the boss module for hurtBoss gating, update, reset and draw (no per-boss ifs).
+- Boss 2 (Time-Keeper): clock hands sweep like a jump-rope (1 / 2 counter-rotating / 3 hands), echo orbs REPLAY your last seconds of movement (their route is drawn), a pendulum swings across the floor, hands snap to 12 -> window. Dash is safe through hands. Slow-time slows everything (windows still count real seconds).
+- Boss 3 (Keeper of Holes): only open for a moment after each teleport; a floor portal carries you up beside him (refreshes dash). Phase 2 adds a gravity well, phase 3 collapses the floor so portals are the only way.
+- Normal/Hard are rule layers (hand speed, warn time, window length, platform size...), same 6 hits.
+- Boss 1 windows also count real seconds now.
+- World 3 levels lengthened to 26/28/33/34 segments (par 250/270/320/330), still one personality each, needs <=3 actives.
+- Tunables: CFG() / SEQ at the top of each boss.
+
+## v47 - fixes found by a real headless run (tools/headless)
+- Time doors / echo gates were walk-through: S() asked PZ.open() for every tile the player's box overlapped, and open() returned true on overlap ("never crush Void") - which is exactly the case when you walk INTO the door. Now a door is open only if active (time ability / echo alive) OR Void was already inside it on the previous frame.
+- Boss collapse (boss 1 + boss 3): the engine treats the map's bottom edge as SOLID, so the pit never killed; now falling >1.2 tiles below the floor kills explicitly.
+- Boss floor spikes (hz) were drawn at the bottom row (under the floor) while the kill test is at the floor: now drawn on the floor.
+- Crash fix: boss onHit spliced the orb list while the orb loop was iterating it; now orbs are flagged (o.gone) and removed next frame.
+- Echo segments: a safe landing tile before every gate; door hint lines + the time door glows when time is ready.

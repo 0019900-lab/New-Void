@@ -178,7 +178,7 @@ const SKIN = (() => {
   }
   function hz_(c, h) { // boss floor spikes: warning decal, then the spike burst
     const w = wd(), pop = g('boss/b' + w + '_spike_pop.webp'), warn = g('boss/b' + w + '_spike_warn.webp'); if (!pop || !warn) return false;
-    const y = (typeof H !== 'undefined' ? H : 12) - 1;
+    const m = Math.floor(W / 2); let fy = H - 1; while (fy > 0 && G[fy][m] !== '#') fy--; while (fy > 0 && G[fy - 1][m] === '#') fy--; const y = fy - 1; // y = the row just ABOVE the floor top: spikes stand on the floor, matching the kill test (feet below y 9.55)
     if (h.t > .8) { c.save(); c.globalAlpha = .55 + Math.sin(nowS() * 30) * .25; c.drawImage(warn, h.x, y + .55, h.w, .45); c.restore(); }
     else { const k = Math.min(1, (.8 - h.t) / .25), n = Math.max(1, Math.round(h.w / 1.2)), sw = h.w / n; for (let i = 0; i < n; i++) c.drawImage(pop, h.x + i * sw - sw * .15, y + 1 - 1.5 * k, sw * 1.3, 1.5 * k); }
     return true;

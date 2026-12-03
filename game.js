@@ -116,11 +116,11 @@ const LEVELS = [
   tower('برج الساعة', 8, 14, 5, 120, '..L.>^e<', '.L..>.L<..L.>.'),
   runway('عاصفة الزمن', ['gauntlet', 'sawrun', 'cp', 'bounce', 'shieldwalk', 'cp', 'sawrun', 'cometzone', 'starpair', 'cp', 'dashgap', 'timedoor', 'cp', 'gauntlet', 'guard', 'sawrun', 'shieldwalk'], 260),
   { n: 'ساعي الزمن', w: 32, h: 12, par: 100, r: [[1, 10, 30, 1, '#'], [4, 7, 3, 1, '#'], [25, 7, 3, 1, '#'], [11, 6, 3, 1, '#'], [18, 6, 3, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'V'], [16, 3, 1, 1, 'Y']] },
-  runway('ثقب الدودة', ['blinkwall', 'laserhall', 'cp', 'blinkpit', 'currentrun', 'laserblink', 'cp', 'breather', 'blinkmaze', 'lowroof', 'cp', 'blinkdouble', 'echogate', 'lasergauntlet'], 160),
+  runway('ثقب الدودة', ['blinkwall', 'laserhall', 'cp', 'blinkpit', 'currentrun', 'laserblink', 'cp', 'breather', 'blinkmaze', 'lowroof', 'cp', 'skylift', 'terrace', 'blinkdouble', 'echogate', 'cp', 'laserhall', 'rooftop', 'blinkwall', 'lasergauntlet', 'cp', 'breather', 'currentrun', 'blinkpit', 'echorun', 'laserblink'], 250),
   tower('برج الصدع', 12, 12, 9, 150, '..>.L^.<Le.>', '.L.<.>L.<.L>'),
-  runway('صدع الأبعاد', ['timedoor', 'laserhall', 'cp', 'echorun', 'skylift', 'skybridge', 'cp', 'breather', 'blinkwall', 'terrace', 'cp', 'timedoor', 'lasergauntlet', 'blinkdouble', 'rooftop'], 190),
-  runway('بئر الجاذبية', ['well', 'laserhall', 'cp', 'well2', 'terrace', 'skylift', 'cp', 'echogate', 'well3', 'breather', 'cp', 'guard', 'well', 'rooftop', 'cp', 'duelguard', 'well2', 'lasergauntlet'], 210),
-  runway('مدار الانهيار', ['well3', 'counterflow', 'cp', 'laserblink', 'echorun', 'rooftop', 'cp', 'well2', 'lowroof', 'timedoor', 'cp', 'blinkdouble', 'well', 'skylift', 'cp', 'lasergauntlet', 'breather', 'well3'], 220),
+  runway('صدع الأبعاد', ['timedoor', 'laserhall', 'cp', 'echorun', 'skylift', 'skybridge', 'cp', 'breather', 'blinkwall', 'terrace', 'cp', 'timedoor', 'lasergauntlet', 'blinkdouble', 'rooftop', 'cp', 'currentrun', 'laserblink', 'lowroof', 'timedoor', 'cp', 'echogate', 'blinkmaze', 'skybridge', 'breather', 'cp', 'lasergauntlet', 'laserhall'], 270),
+  runway('بئر الجاذبية', ['well', 'laserhall', 'cp', 'well2', 'terrace', 'skylift', 'cp', 'echogate', 'well3', 'breather', 'cp', 'guard', 'well', 'rooftop', 'cp', 'duelguard', 'well2', 'lasergauntlet', 'cp', 'counterflow', 'well3', 'lowroof', 'echorun', 'cp', 'skirmish', 'well', 'currentrun', 'breather', 'cp', 'well2', 'laserhall', 'skylift', 'well3'], 320),
+  runway('مدار الانهيار', ['well3', 'counterflow', 'cp', 'laserblink', 'echorun', 'rooftop', 'cp', 'well2', 'lowroof', 'timedoor', 'cp', 'blinkdouble', 'well', 'skylift', 'cp', 'lasergauntlet', 'breather', 'well3', 'cp', 'currentrun', 'timedoor', 'laserhall', 'echogate', 'cp', 'counterflow', 'well', 'blinkwall', 'terrace', 'cp', 'skybridge', 'laserblink', 'well2', 'rooftop', 'breather'], 330),
   { n: 'حارس الثقوب', w: 36, h: 12, par: 120, r: [[1, 10, 34, 1, '#'], [5, 7, 4, 1, '#'], [27, 7, 4, 1, '#'], [12, 6, 4, 1, '#'], [20, 6, 4, 1, '#'], [2, 9, 1, 1, 'S'], [3, 9, 1, 1, 'N'], [18, 3, 1, 1, 'A']] },
 ];
 
@@ -166,7 +166,7 @@ function load(i) {
 function spawn() {
   P = { x: start.x + .1, y: start.y + .2, w: .8, h: .8, vx: 0, vy: 0, on: false, face: 1, sx: 1, sy: 1 };
   jb = 0; cy = 0; wt = 0; lock = 0; state = 'play'; pa.sp0 = performance.now() / 1000; dashT = 0; canDash = true; dj = false; gCD = 0; pCD = 0; iCD = 0; slowT = 0;
-  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; mh = null; mseed = null; mhCD = 0; hz.length = 0; PZ.restart(); if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; if (boss.k == 'X') B1.reset(boss); } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
+  shieldT = 0; shieldCD = 0; inv = .5; timeT = 0; timeCD = 0; blinkCD = 0; mh = null; mseed = null; mhCD = 0; hz.length = 0; PZ.restart(); if (boss) { boss.cd = 2.2; boss.tp = 2.4; boss.ai = 1; boss.inv = 0; boss.hp = boss.ck ? 3 : 6; if (BM[boss.k]) BM[boss.k].reset(boss); } // dying to the boss: restart from full health, or from half health once the middle checkpoint was reached
   orbs.length = 0; for (const e of en) { if (e.dead && e.dAt >= lit.size) e.dead = false; e.x = e.hx; e.y = e.hy; e.st = 0; e.tm = 0; e.cd = 1.2; e.dir = -1; if (e.t == 'q') { e.ph = Math.PI; e.y = e.hy - 5; } }
 }
 
@@ -392,7 +392,7 @@ function render() {
   }
   for (const w of wells) { if (w.x < cam.x - 5 || w.x > cam.x + vw + 5) continue; ctx.save(); ctx.translate(w.x, w.y); if (!lowfx) { const g = ctx.createRadialGradient(0, 0, .2, 0, 0, 4); g.addColorStop(0, 'rgba(120,60,255,.3)'); g.addColorStop(1, 'rgba(120,60,255,0)'); ctx.fillStyle = g; ctx.fillRect(-4, -4, 8, 8); } ctx.strokeStyle = 'rgba(190,150,255,.4)'; ctx.lineWidth = .04; for (let k = 0; k < 3; k++) { const ph = (time * .7 + k / 3) % 1, r = 4 - ph * 3.4; ctx.globalAlpha = Math.min(1, ph * 3) * (1 - ph) * .9; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke(); } ctx.globalAlpha = 1; ctx.rotate(time * 2); ctx.fillStyle = '#05010f'; ctx.beginPath(); ctx.arc(0, 0, .42, 0, 6.283); ctx.fill(); ctx.strokeStyle = '#b79cff'; ctx.lineWidth = .08; ctx.beginPath(); ctx.arc(0, 0, .5, 0, 4.2); ctx.stroke(); ctx.strokeStyle = '#5ee7ff'; ctx.beginPath(); ctx.arc(0, 0, .62, 3, 5.6); ctx.stroke(); ctx.restore(); }
   drawEnemies();
-  if (boss && boss.k == 'X') B1.draw(ctx);
+  if (boss && BM[boss.k]) BM[boss.k].draw(ctx);
   PZ.drawEcho(ctx);
   // trail + player
   if (trail.length) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#b79cff'; for (const t of trail) { ctx.globalAlpha = Math.min(1, t.a) * .5; glint(ctx, t.x + .4, t.y + .45, .05 + t.a * .05); } ctx.restore(); }
@@ -517,8 +517,8 @@ function bossFx(dt) { // boss death: cracking + chain bursts, then a big explosi
 }
 const IDLE_SELF = ['أنا واقف بشكل شيك. الشيك مش بيتحرك.', 'بقالك فترة واقف... بتحسب الحركة الجاية ولا الواي فاي فصل؟', 'أنا ثقب أسود، وبصراحة أحلى واحد في المنطقة دي.', 'لو بتفكر، فكّر بصوت عالي. أنا بسمع.', 'إيدك نامت؟ حرّكها. أنا مش هعيّط.', 'أنا بعمل رياضة تأمل. إنت بتعمل إيه؟', 'شوف جمالي ده. ماتحرّكش، أنا بتصوّر.', 'حاسس إن أنا بقيت ديكور في المرحلة دي.', 'إنت لعبت كويس لحد دلوقتي. ماتبوّظهاش بالوقوفة دي.', 'أنا مش زهقان. أنا بس بتفرج على زهقك.', 'كل ما تقف أكتر، أنا بحلو أكتر. خليك.', 'ممكن نعمل اتفاق؟ إنت تتحرك وأنا أبطّل أتريق.'];
 function hurtBoss(src, o) {
-  if (boss && boss.k == 'X' && !B1.can(boss, src, o)) return; // boss 1: damage must be earned (gold orb, or a vulnerability window)
-  const b = boss, cx = b.x + .4, cy = b.y + .4; b.hp--; b.inv = b.k == 'X' ? 1.6 : .9; if (b.k == 'X') B1.onHit(b); burst(cx, cy, 30, '#ffd36b', 12); shake = .4; hitstop = .1;
+  if (boss && BM[boss.k] && !BM[boss.k].can(boss, src, o)) return; // boss 1: damage must be earned (gold orb, or a vulnerability window)
+  const b = boss, cx = b.x + .4, cy = b.y + .4; b.hp--; b.inv = BM[b.k] ? 1.6 : .9; if (BM[b.k]) BM[b.k].onHit(b); burst(cx, cy, 30, '#ffd36b', 12); shake = .4; hitstop = .1;
   if (b.hp == 3 && !b.ck) { b.ck = 1; sfx('cp'); burst(cx, cy, 24, '#7dffb0', 8); say('نقطة حفظ: وصلت لنص صحة الزعيم. لو متّ هترجع من هنا.', 3.4, 1); }
   if (b.hp <= 0) { b.dead = true; b.dy = 0; b.boom = 0; hz.length = 0; orbs.length = 0; state = 'win'; winT = 4.6; shake = .6; hitstop = .25; unlock(b.k == 'A' ? 'boss3' : b.k == 'Y' ? 'boss2' : 'boss1'); say(pick(b.k == 'A' ? Q.bossdie3 : b.k == 'Y' ? Q.bossdie2 : Q.bossdie), 3.2, 0, 1); } else chat('boss', .3, 2.2, 8);
 }
@@ -547,7 +547,7 @@ function updEnemies(dt) {
     }
     else { b.sp = (b.sp || 0) + dt * (.5 + ph * .15) * (b.tr > 0 ? .12 : 1); b.x = b.hx + Math.sin(b.sp) * 8 - .4; b.y = 3 + Math.sin(b.tm * 1.3) * .5 - .4 + (b.low || 0) * 2.8; }
     const cx = b.x + .4, cy = b.y + .4; b.cd -= dt; b.warn = b.cd < .5 || b.tr > 0;
-    if (b.k == 'X') B1.update(b, dt, ph, px, py, cx, cy);
+    if (BM[b.k]) BM[b.k].update(b, dt, ph, px, py, cx, cy);
     else if (b.cd <= 0 && !(b.ts > 0)) {
       b.cd = [0, 2.6, 2.3, 2][ph]; const n = (b.k == 'A' ? [0, 3, 5, 7] : [0, 1, 3, 5])[ph], a = Math.atan2(py - cy, px - cx);
       if (b.k == 'Y') { const m = 6 + ph * 2, sp = 4.2 + ph * .6; for (let k = 0; k < m; k++) { const an = b.tm + k * 6.283 / m; orbs.push({ x: cx, y: cy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, rf: false, o: b }); } }
